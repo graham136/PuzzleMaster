@@ -343,31 +343,35 @@ fun GameTopBar(
         }
 
         if (hintsAllowed) {
-            IconButton(
-                onClick = onToggleHint,
-                modifier = Modifier
-                    .background(
-                        color = if (showHintOverlay) Color(0xFFFF9800) else Color(0x33FFFFFF),
-                        shape = CircleShape
-                    )
+            Box(
+                modifier = Modifier.padding(end = 20.dp)
             ) {
-                Canvas(modifier = Modifier.size(22.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    drawCircle(
-                        color = if (showHintOverlay) Color.Black else Color.Yellow,
-                        center = Offset(w * 0.5f, h * 0.4f),
-                        radius = w * 0.35f
-                    )
-                    drawRect(
-                        color = if (showHintOverlay) Color.Black else Color.Yellow,
-                        topLeft = Offset(w * 0.38f, h * 0.72f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.18f)
-                    )
+                IconButton(
+                    onClick = onToggleHint,
+                    modifier = Modifier
+                        .background(
+                            color = if (showHintOverlay) Color(0xFFFF9800) else Color(0x33FFFFFF),
+                            shape = CircleShape
+                        )
+                ) {
+                    Canvas(modifier = Modifier.size(22.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        drawCircle(
+                            color = if (showHintOverlay) Color.Black else Color.Yellow,
+                            center = Offset(w * 0.5f, h * 0.4f),
+                            radius = w * 0.35f
+                        )
+                        drawRect(
+                            color = if (showHintOverlay) Color.Black else Color.Yellow,
+                            topLeft = Offset(w * 0.38f, h * 0.72f),
+                            size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.18f)
+                        )
+                    }
                 }
             }
         } else {
-            Spacer(modifier = Modifier.size(44.dp))
+            Spacer(modifier = Modifier.size(44.dp).padding(end = 20.dp))
         }
     }
 }
