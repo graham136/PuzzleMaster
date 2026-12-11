@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -350,7 +351,9 @@ fun GameTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF28103A))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .statusBarsPadding()
+            .padding(top = 16.dp, bottom = 8.dp)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
