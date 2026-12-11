@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -104,7 +103,6 @@ fun GameScreen(
     var remainingPieceIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var selectedPieceId by remember { mutableStateOf<Int?>(null) }
     var showHintOverlay by remember { mutableStateOf(false) }
-    var isViewingFullPuzzle by remember { mutableStateOf(false) }
     var isPuzzleCompleted by remember { mutableStateOf(false) }
 
     // Drag & drop state
@@ -176,10 +174,6 @@ fun GameScreen(
                 progress = "${placedPieces.size} / $totalPieces",
                 hintsAllowed = difficulty.hintsAllowed,
                 showHintOverlay = showHintOverlay,
-                isViewingFullPuzzle = isViewingFullPuzzle,
-                onViewPressedChange = { isViewing ->
-                    isViewingFullPuzzle = isViewing
-                },
                 onToggleHint = { showHintOverlay = !showHintOverlay },
                 onBackClicked = {
                     saveProgress()
@@ -284,49 +278,6 @@ fun GameScreen(
             }
         }
 
-        // Full Puzzle Solution Overlay (Held View Button)
-        if (isViewingFullPuzzle) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.92f))
-                    .clickable(enabled = false) {}, // Intercept touch events
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Text(
-                        text = puzzleData.title,
-                        color = Color(0xFFFFD54F),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-
-                    Image(
-                        bitmap = fullBitmap,
-                        contentDescription = "Full Puzzle Solution View",
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(BorderStroke(3.dp, Color(0xFFFF9800)), RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Fit
-                    )
-
-                    Text(
-                        text = "Release View button to close overlay",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                }
-            }
-        }
-
         // Win Dialog
         if (isPuzzleCompleted) {
             WinDialog(
@@ -345,8 +296,6 @@ fun GameTopBar(
     progress: String,
     hintsAllowed: Boolean,
     showHintOverlay: Boolean,
-    isViewingFullPuzzle: Boolean,
-    onViewPressedChange: (Boolean) -> Unit,
     onToggleHint: () -> Unit,
     onBackClicked: () -> Unit
 ) {
@@ -360,59 +309,23 @@ fun GameTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Left Controls: Back button & View button
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = onBackClicked) {
-                Canvas(modifier = Modifier.size(24.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val path = Path().apply {
-                        moveTo(w * 0.7f, h * 0.5f)
-                        lineTo(w * 0.25f, h * 0.5f)
-                        moveTo(w * 0.45f, h * 0.25f)
-                        lineTo(w * 0.25f, h * 0.5f)
-                        lineTo(w * 0.45f, h * 0.75f)
-                    }
-                    drawPath(
-                        path = path,
-                        color = Color.White,
-                        style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
+        // Top Left Controls: Back button
+        IconButton(onClick = onBackClicked) {
+            Canvas(modifier = Modifier.size(24.dp)) {
+                val w = size.width
+                val h = size.height
+                val path = Path().apply {
+                    moveTo(w * 0.7f, h * 0.5f)
+                    lineTo(w * 0.25f, h * 0.5f)
+                    moveTo(w * 0.45f, h * 0.25f)
+                    lineTo(w * 0.25f, h * 0.5f)
+                    lineTo(w * 0.45f, h * 0.75f)
                 }
-            }
-
-            // View Button (Hold to preview complete puzzle)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isViewingFullPuzzle) Color(0xFFFF9800) else Color(0x33FFFFFF))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                onViewPressedChange(true)
-                                tryAwaitRelease()
-                                onViewPressedChange(false)
-                            }
-                        )
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    EyeIcon(tint = if (isViewingFullPuzzle) Color.Black else Color.White)
-                    Text(
-                        text = "View",
-                        color = if (isViewingFullPuzzle) Color.Black else Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                drawPath(
+                    path = path,
+                    color = Color.White,
+                    style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
         }
 
@@ -457,30 +370,6 @@ fun GameTopBar(
         } else {
             Spacer(modifier = Modifier.size(44.dp))
         }
-    }
-}
-
-@Composable
-fun EyeIcon(tint: Color = Color.White) {
-    Canvas(modifier = Modifier.size(18.dp)) {
-        val w = size.width
-        val h = size.height
-        val eyePath = Path().apply {
-            moveTo(0f, h * 0.5f)
-            cubicTo(w * 0.25f, h * 0.1f, w * 0.75f, h * 0.1f, w, h * 0.5f)
-            cubicTo(w * 0.75f, h * 0.9f, w * 0.25f, h * 0.9f, 0f, h * 0.5f)
-            close()
-        }
-        drawPath(
-            path = eyePath,
-            color = tint,
-            style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawCircle(
-            color = tint,
-            center = Offset(w * 0.5f, h * 0.5f),
-            radius = w * 0.18f
-        )
     }
 }
 
