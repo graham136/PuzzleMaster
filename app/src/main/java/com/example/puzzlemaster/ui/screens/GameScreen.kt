@@ -11,7 +11,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -187,12 +186,12 @@ fun GameScreen(
                     .fillMaxSize()
                     .weight(1f)
             ) {
-                // Top Board Area
+                // Top Board Area (Fills all space between top bar & bottom tray, 100% horizontal width)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(0.74f)
-                        .padding(8.dp),
+                        .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     BoardArea(
@@ -385,26 +384,14 @@ fun BoardArea(
     onSlotClicked: (Int) -> Unit,
     onSlotPositioned: (Int, Rect) -> Unit
 ) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF1B0B28))
+            .border(BorderStroke(2.dp, Color(0xFFFF9800)))
     ) {
-        val maxW = maxWidth
-        val maxH = maxHeight
-        val aspect = cols.toFloat() / rows.toFloat()
-
-        val boardW = if (maxW.value / aspect <= maxH.value) maxW else maxH * aspect
-        val boardH = boardW / aspect
-
-        Box(
-            modifier = Modifier
-                .size(boardW, boardH)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF1B0B28))
-                .border(BorderStroke(2.dp, Color(0xFFFF9800)))
-        ) {
-            // Background Hint Image (Translucent if enabled)
-            if (showHintOverlay) {
+        // Background Hint Image (Translucent if enabled)
+        if (showHintOverlay) {
                 Image(
                     bitmap = fullBitmap,
                     contentDescription = "Hint Preview",
@@ -468,7 +455,6 @@ fun BoardArea(
             }
         }
     }
-}
 
 @Composable
 fun PieceTray(
