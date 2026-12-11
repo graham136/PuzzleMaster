@@ -1,0 +1,136 @@
+package com.example.puzzlemaster.ui.screens
+
+import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.puzzlemaster.ui.components.ScaledTitle
+
+@Composable
+fun MainMenuScreen(
+    hasSavedGame: Boolean,
+    onContinueClicked: () -> Unit,
+    onNewPuzzleClicked: () -> Unit,
+    onExitClicked: () -> Unit
+) {
+    val context = LocalContext.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF1F0824), // Dark Violet
+                        Color(0xFF3B1028), // Deep Magenta / Crimson
+                        Color(0xFF140417)  // Deep Midnight
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // Scaled Title
+            ScaledTitle(
+                text = "Puzzle Master",
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            // Centered Menu Buttons Column
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.widthIn(max = 320.dp)
+            ) {
+                // Continue Puzzle Button (ONLY displayed if there is an uncompleted saved puzzle!)
+                if (hasSavedGame) {
+                    MenuButton(
+                        text = "Continue Puzzle",
+                        containerColor = Color(0xFFFF9800),
+                        contentColor = Color.White,
+                        onClick = onContinueClicked
+                    )
+                }
+
+                // New Puzzle Button
+                MenuButton(
+                    text = "New Puzzle",
+                    containerColor = Color(0xFFFF6D00),
+                    contentColor = Color.White,
+                    onClick = onNewPuzzleClicked
+                )
+
+                // Exit Button
+                MenuButton(
+                    text = "Exit",
+                    containerColor = Color(0xFFD50000),
+                    contentColor = Color.White,
+                    onClick = {
+                        onExitClicked()
+                        (context as? Activity)?.finish()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MenuButton(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 6.dp,
+            pressedElevation = 2.dp
+        )
+    ) {
+        Text(
+            text = text,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+    }
+}
