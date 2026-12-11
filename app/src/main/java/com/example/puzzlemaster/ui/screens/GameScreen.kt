@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -227,7 +228,9 @@ fun GameScreen(
                         .background(Color(0xFF231034))
                         .border(
                             BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f))
-                        ),
+                        )
+                        .navigationBarsPadding()
+                        .padding(bottom = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     PieceTray(
