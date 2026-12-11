@@ -193,11 +193,11 @@ fun GameScreen(
                     .fillMaxSize()
                     .weight(1f)
             ) {
-                // Top 4/5 Board Area
+                // Top Board Area
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.8f) // 4/5th of screen area for puzzle
+                        .weight(0.74f)
                         .padding(8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -220,17 +220,17 @@ fun GameScreen(
                     )
                 }
 
-                // Bottom 1/5 Draggable Tray Line
+                // Bottom Draggable Tray Line (Larger scroll contact surface)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.2f) // 1/5th of screen area for pieces tray
+                        .weight(0.26f) // Taller tray for expanded scroll touch target
                         .background(Color(0xFF231034))
                         .border(
                             BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f))
                         )
                         .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     PieceTray(
@@ -602,9 +602,9 @@ fun PieceTray(
         LazyRow(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 8.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items(remainingPieceIds, key = { it }) { pieceId ->
@@ -636,7 +636,7 @@ fun PieceTrayItem(
 
     Box(
         modifier = Modifier
-            .fillMaxHeight(0.85f)
+            .fillMaxHeight(0.72f) // Maintains constant piece size within taller container
             .aspectRatio(1f)
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF381A4C))
