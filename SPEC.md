@@ -47,9 +47,9 @@
 
 ---
 
-## 🎨 Puzzle Art Catalog (20 Procedural Scenes)
+## 🎨 Puzzle Art Catalog (20 Photorealistic Scenes)
 
-All puzzle art is procedurally rendered using Android `Canvas` at 800×800 resolution with zero external asset dependencies.
+All puzzle art is procedurally generated with photorealistic photographic styling using multi-stop atmospheric sky gradients, volumetric light beams, realistic stone/marble shading, water surface reflections, lens flares, and camera vignette overlays at 800×800 resolution with zero external asset dependencies.
 
 ### 🏛️ Popular Buildings (10)
 1. **Eiffel Tower** (Paris, France) - Twilight gradient sky, river Seine, illuminated tower spire & searchlight beam.
