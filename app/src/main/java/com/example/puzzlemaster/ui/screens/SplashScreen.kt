@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -36,11 +37,24 @@ fun SplashScreen(
     onSplashFinished: () -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    // Leave the splash once, whether by timer or tap
+    fun finish() {
+        if (!finished) {
+            finished = true
+            onSplashFinished()
+        }
+    }
 
     LaunchedEffect(Unit) {
         visible = true
-        delay(2600)
-        onSplashFinished()
+        // Start the ~2.5s timer only once the splash has actually been drawn; on a cold
+        // start the first frame can take seconds, which used to eat most of the splash time.
+        // The second frame callback only arrives after the first frame has been rendered.
+        withFrameNanos { }
+        withFrameNanos { }
+        delay(2500)
+        finish()
     }
 
     Box(
@@ -59,7 +73,7 @@ fun SplashScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
-                onSplashFinished()
+                finish()
             },
         contentAlignment = Alignment.Center
     ) {
