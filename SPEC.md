@@ -64,12 +64,12 @@
 
 ---
 
-## 🎨 Puzzle Art Catalog (20 Detailed Illustrated Scenes)
+## 🎨 Puzzle Art Catalog (20 Photorealistic Scenes)
 
-All puzzle art is drawn in code as detailed illustrations, with zero external asset dependencies (no image files). Each scene includes every element listed below and uses multi-stop atmospheric sky gradients, sun and light glows, light beams and god rays, shaded stone, marble and rock, texture (sand, foliage, cobbles, stars), mirror reflections on water, and a soft camera vignette.
+All puzzle art is photorealistic imagery generated with Google Gemini, one square image per scene matching the description below.
 
-- Rendered at 800×800 from a 1000×1000 design space (`data/art/`: `Art.kt` drawing toolkit, `BuildingScenes.kt`, `NatureScenes.kt`).
-- Each scene uses a fixed random seed, so it looks identical every time it is drawn.
+- Bundled as 800×800 JPEGs in `res/drawable-nodpi/` (`scene_01_eiffel_tower.jpg` … `scene_20_cherry_blossom_garden.jpg`, about 3.3 MB in total), loaded by `data/PuzzleImages.kt` and cached per puzzle.
+- The 2048×2048 Gemini originals are kept in `gemini_originals/` (git-ignored) so the bundled copies can be re-exported at another size.
 
 ### 🏛️ Popular Buildings (10)
 1. **Eiffel Tower** (Paris, France) - Twilight gradient sky, river Seine, illuminated tower spire & searchlight beam.

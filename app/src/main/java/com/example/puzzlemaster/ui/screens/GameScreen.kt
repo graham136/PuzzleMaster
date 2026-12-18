@@ -83,7 +83,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzlemaster.data.PieceCutter
-import com.example.puzzlemaster.data.PuzzleArtGenerator
+import com.example.puzzlemaster.data.PuzzleImages
+import androidx.compose.ui.platform.LocalContext
 import com.example.puzzlemaster.data.PuzzleData
 import com.example.puzzlemaster.data.PuzzleRepository
 import com.example.puzzlemaster.model.Difficulty
@@ -113,8 +114,9 @@ fun GameScreen(
     val haptic = LocalHapticFeedback.current
 
     // Load full puzzle image
+    val context = LocalContext.current
     val fullBitmap = remember(puzzleData.id) {
-        PuzzleArtGenerator.getPuzzleImage(puzzleData.id, width = 800, height = 800)
+        PuzzleImages.getPuzzleImage(context, puzzleData.id)
     }
 
     // Cut puzzle into pieces (seeded so a resumed game gets the same jigsaw cut)

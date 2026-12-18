@@ -15,3 +15,6 @@
 local.properties
 .artifacts/
 *.apk
+
+# Full-size Gemini source images (bundled copies are in res/drawable-nodpi)
+/gemini_originals/
