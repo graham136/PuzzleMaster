@@ -9,16 +9,21 @@
 ### 1. Splash Screen
 - **Visuals**: Features a Phoenix rising with layered yellow, orange, and fiery gold feather gradients, animated wing flap, aura pulse, and floating ember particles.
 - **Title**: Scaled **"Puzzle Master"** title banner with gradient gold/amber styling.
+- **Subtitle**: "Unleash Your Inner Genius" shown beneath the title.
+- **Prompt**: "Tap anywhere to continue" shown at the bottom of the screen.
 - **Navigation**: Auto-navigates to the Main Menu after ~2.5 seconds or immediately when tapped.
 
 ### 2. Main Menu
 - **Title**: Scaled **"Puzzle Master"** title banner.
 - **Centered Navigation Options**:
   - **Continue Puzzle**: Displayed **only** when an uncompleted saved puzzle game exists in local storage. Resumes saved puzzle state immediately.
-  - **New Puzzle**: Opens the Difficulty Selection Screen.
+  - **New Puzzle**: Opens the Difficulty Selection Screen. If a puzzle is in progress, first asks **"Start a new puzzle?"** with **Start New** (continue to Difficulty Selection; the saved game is discarded once a difficulty is chosen) or **Keep Current** (stay on the menu, saved game untouched).
   - **Exit**: Closes the application activity.
 
 ### 3. Difficulty Selection Screen
+- **Piece Shape** picker above the difficulty options: **Jigsaw** (default) or **Rectangles**.
+  - The choice is remembered in `SharedPreferences` and applies to every new puzzle (including **Next Puzzle**).
+  - A continued game always uses the shape it was started with.
 - **Centered Difficulty Options**:
   - **Easy**: 16 pieces (4×4 grid) with hint overlay support.
   - **Normal**: 32 pieces (8×4 grid) with hint overlay support.
@@ -26,21 +31,33 @@
   - **Back to Menu**: Returns to Main Menu.
 
 ### 4. Game Screen Layout & Controls
+- **Orientation**: The app follows the device orientation. Rotating keeps the current screen and game exactly as they are (the activity handles orientation changes itself instead of restarting).
+  - **Portrait**: board on top, piece tray along the bottom.
+  - **Landscape**: board on the left (~80% width), piece tray down the right-hand side (~20%), scrolling vertically. Side navigation bars and camera cutouts are padded clear.
+- **Piece Shapes**:
+  - **Jigsaw**: classic interlocking pieces. Each inner edge has a knob on one piece and a matching hole on its neighbour; outer edges are flat. Knobs are 22% of the piece's shorter side and overlap neighbouring cells on the board. The cut is fixed per puzzle and difficulty, so a resumed game matches the saved one. Empty slots show their jigsaw outline.
+  - **Rectangles**: plain rectangular tiles; empty slots show a rectangular grid.
 - **Top Bar**:
-  - Top-left Back button.
+  - Top-left Back button. The system back gesture/button does the same: saves progress and returns to the Main Menu.
   - Puzzle Title & Location info with live progress indicator (e.g. `12 / 16`).
   - Toggleable Hint Button (available on Easy & Normal; hidden on Hard).
   - Padded with `statusBarsPadding()` to sit comfortably below the device status bar and notch.
 - **Puzzle Board (Top Area)**:
-  - Scaled grid fitting current difficulty aspect ratio.
+  - Fills the full screen: 100% of the horizontal width and all of the height between the top bar and the piece tray (~74% screen weight in portrait; in landscape all the space left of the tray). The board does **not** keep the image's square aspect ratio; slots and the image stretch to fill the available space.
   - Displays empty slot outlines and correctly placed pieces.
   - Displays 35% translucent hint overlay when Hint toggle is active.
+  - When Hint toggle is active and a tray piece is selected, its correct slot is highlighted (gold outline and orange fill). With hints off, or on Hard, no slot is ever highlighted.
 - **Puzzle Piece Tray (Bottom Area)**:
   - Taller scroll container (~26% screen weight with `navigationBarsPadding()`) providing a large touch contact surface for horizontal scrolling.
-  - Smooth horizontal scrolling through remaining unplaced puzzle pieces.
+  - Smooth scrolling through remaining unplaced puzzle pieces (horizontal in portrait, vertical in landscape).
   - **Dual Controls**:
-    - **Drag & Drop**: Touch and drag a piece upwards towards the board. Floating preview piece appears at exact root touch coordinates and snaps into place when released over the correct grid slot.
+    - **Drag & Drop**: Touch and drag a piece towards the board (upwards in portrait, leftwards in landscape). Floating preview piece appears at exact root touch coordinates and snaps into place when released over the correct grid slot.
     - **Tap to Place**: Tap a piece in the tray to select it (gold outline), then tap a grid slot on the board to place it.
+  - **Wrong Placement Feedback**: Dropping or tapping a piece onto the wrong slot (or an already-filled one) leaves the piece in the tray and:
+    - flashes that slot red (outline and fill, in the slot's jigsaw or rectangular shape) for about 1 second,
+    - shows a "Not quite — that piece goes somewhere else" banner at the top of the board,
+    - gives a haptic vibration.
+    - A piece dropped outside the board simply returns to the tray with no feedback.
 - **Victory Dialog**:
   - Celebratory completion message upon placing the final piece.
   - Options for **Next Puzzle** or **Main Menu**.
@@ -84,12 +101,12 @@ All puzzle art is procedurally generated with photorealistic photographic stylin
   - Picks random unsolved puzzle from catalog.
   - Prevents repeating solved puzzles until all 20 are complete, then resets pool.
 - **Mid-Game Saved State**:
-  - Stores active puzzle ID, difficulty, placed piece slots, and remaining piece tray list.
-  - Automatically saved after every piece placement or when exiting to main menu.
+  - Stores active puzzle ID, difficulty, piece shape, placed piece slots, and remaining piece tray list. (Games saved before piece shapes existed resume as Rectangles.)
+  - Automatically saved after every piece placement or when exiting to main menu (Back button or system back).
   - Cleared automatically upon puzzle completion.
 
 ---
 
 ## 🖼️ Android Adaptive Icon
-- **Background**: Deep indigo gradient (`#1C0628`) with subtle grid overlay (`ic_launcher_background.xml`).
+- **Background**: Deep indigo diagonal gradient (`#3A0F52` → `#1C0628` → `#0D0214`) with subtle grid overlay (`ic_launcher_background.xml`).
 - **Foreground**: Interlocking puzzle pieces in gold (`#FFD54F`), orange (`#FF9800`), deep red (`#FF5722`), and yellow (`#FFE082`) with clean white outlines (`ic_launcher_foreground.xml`).

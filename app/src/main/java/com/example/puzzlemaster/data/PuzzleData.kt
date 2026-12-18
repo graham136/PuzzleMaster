@@ -25,11 +25,11 @@ object PuzzleCatalog {
 
         // 10 Nature Scenes
         PuzzleData(10, "Enchanted Forest", PuzzleCategory.NATURE, "Deep Woodland"),
-        PuzzleData(11, "Tropical Beach", PuzzleCategory.NATURE, "Maldives Island"),
+        PuzzleData(11, "Tropical Beach", PuzzleCategory.NATURE, "Maldives"),
         PuzzleData(12, "Alpine Mountain & Lake", PuzzleCategory.NATURE, "Swiss Alps"),
         PuzzleData(13, "Majestic Waterfall", PuzzleCategory.NATURE, "Iguazu Falls"),
-        PuzzleData(14, "Golden Desert Dunes", PuzzleCategory.NATURE, "Sahara Desert"),
-        PuzzleData(15, "Northern Lights Aurora", PuzzleCategory.NATURE, "Tromsø, Norway"),
+        PuzzleData(14, "Golden Desert Dunes", PuzzleCategory.NATURE, "Sahara"),
+        PuzzleData(15, "Northern Lights Aurora", PuzzleCategory.NATURE, "Norway"),
         PuzzleData(16, "Grand Canyon", PuzzleCategory.NATURE, "Arizona, USA"),
         PuzzleData(17, "Golden Autumn Woods", PuzzleCategory.NATURE, "Vermont, USA"),
         PuzzleData(18, "Volcanic Lava Lake", PuzzleCategory.NATURE, "Hawaiʻi, USA"),

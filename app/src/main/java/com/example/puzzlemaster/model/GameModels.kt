@@ -1,6 +1,7 @@
 package com.example.puzzlemaster.model
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 
 enum class Difficulty(
     val displayName: String,
@@ -36,6 +37,11 @@ enum class Difficulty(
     )
 }
 
+enum class PieceStyle(val displayName: String) {
+    JIGSAW("Jigsaw"),
+    RECTANGLE("Rectangles")
+}
+
 enum class PuzzleCategory {
     BUILDING,
     NATURE
@@ -45,13 +51,29 @@ data class PuzzlePiece(
     val id: Int, // Correct index in grid: row * cols + col
     val correctRow: Int,
     val correctCol: Int,
-    val imageBitmap: ImageBitmap
+    val imageBitmap: ImageBitmap,
+    // Jigsaw outline in the piece bitmap's pixel coordinates (null for rectangular tiles)
+    val outline: Path? = null
 )
+
+/**
+ * Size of every piece in source-image pixels. Jigsaw pieces are drawn on a bitmap padded by
+ * [tab] pixels on every side so the knobs can stick out into neighbouring cells.
+ */
+data class PieceGeometry(
+    val pieceWidth: Int,
+    val pieceHeight: Int,
+    val tab: Int
+) {
+    val bitmapWidth: Int get() = pieceWidth + 2 * tab
+    val bitmapHeight: Int get() = pieceHeight + 2 * tab
+}
 
 data class SavedGameState(
     val puzzleId: Int,
     val difficulty: Difficulty,
     val placedPieces: Map<Int, Int>, // slotIndex -> pieceId
     val remainingPieceIds: List<Int>,
+    val pieceStyle: PieceStyle = PieceStyle.JIGSAW,
     val hintsUsed: Int = 0
 )

@@ -3,6 +3,7 @@ package com.example.puzzlemaster.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.puzzlemaster.model.Difficulty
+import com.example.puzzlemaster.model.PieceStyle
 import com.example.puzzlemaster.model.SavedGameState
 import kotlin.random.Random
 
@@ -19,6 +20,8 @@ class PuzzleRepository(context: Context) {
         private const val KEY_SAVED_PLACED = "saved_placed" // "slot:piece,slot:piece"
         private const val KEY_SAVED_REMAINING = "saved_remaining" // "piece,piece"
         private const val KEY_SAVED_HINTS = "saved_hints"
+        private const val KEY_SAVED_STYLE = "saved_piece_style"
+        private const val KEY_PIECE_STYLE = "piece_style" // user's preferred style for new puzzles
     }
 
     fun getSolvedPuzzleIds(): Set<Int> {
@@ -55,6 +58,15 @@ class PuzzleRepository(context: Context) {
         clearSavedGame()
     }
 
+    fun getPieceStyle(): PieceStyle = parseStyle(prefs.getString(KEY_PIECE_STYLE, null))
+
+    fun setPieceStyle(style: PieceStyle) {
+        prefs.edit().putString(KEY_PIECE_STYLE, style.name).apply()
+    }
+
+    private fun parseStyle(name: String?): PieceStyle =
+        PieceStyle.entries.firstOrNull { it.name == name } ?: PieceStyle.JIGSAW
+
     fun hasSavedGame(): Boolean {
         return prefs.getBoolean(KEY_HAS_SAVED_GAME, false)
     }
@@ -70,6 +82,7 @@ class PuzzleRepository(context: Context) {
             .putString(KEY_SAVED_PLACED, placedStr)
             .putString(KEY_SAVED_REMAINING, remainingStr)
             .putInt(KEY_SAVED_HINTS, state.hintsUsed)
+            .putString(KEY_SAVED_STYLE, state.pieceStyle.name)
             .apply()
     }
 
@@ -103,12 +116,15 @@ class PuzzleRepository(context: Context) {
         }
 
         val hints = prefs.getInt(KEY_SAVED_HINTS, 0)
+        // Games saved before piece styles existed were rectangular tiles
+        val style = prefs.getString(KEY_SAVED_STYLE, null)?.let { parseStyle(it) } ?: PieceStyle.RECTANGLE
 
         return SavedGameState(
             puzzleId = puzzleId,
             difficulty = difficulty,
             placedPieces = placedMap,
             remainingPieceIds = remainingList,
+            pieceStyle = style,
             hintsUsed = hints
         )
     }
@@ -121,6 +137,7 @@ class PuzzleRepository(context: Context) {
             .remove(KEY_SAVED_PLACED)
             .remove(KEY_SAVED_REMAINING)
             .remove(KEY_SAVED_HINTS)
+            .remove(KEY_SAVED_STYLE)
             .apply()
     }
 }

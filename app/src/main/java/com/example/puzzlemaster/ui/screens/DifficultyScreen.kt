@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,10 +30,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzlemaster.model.Difficulty
+import com.example.puzzlemaster.model.PieceStyle
 import com.example.puzzlemaster.ui.components.ScaledTitle
 
 @Composable
 fun DifficultyScreen(
+    pieceStyle: PieceStyle,
+    onPieceStyleChanged: (PieceStyle) -> Unit,
     onDifficultySelected: (Difficulty) -> Unit,
     onBackClicked: () -> Unit
 ) {
@@ -74,7 +78,15 @@ fun DifficultyScreen(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 32.dp)
+                modifier = Modifier.padding(bottom = 24.dp)
+            )
+
+            PieceStylePicker(
+                selected = pieceStyle,
+                onSelected = onPieceStyleChanged,
+                modifier = Modifier
+                    .widthIn(max = 340.dp)
+                    .padding(bottom = 24.dp)
             )
 
             // Centered Buttons Column
@@ -122,6 +134,50 @@ fun DifficultyScreen(
                         text = "Back to Menu",
                         color = Color(0xFFFFCC80),
                         fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Lets the player choose jigsaw-shaped pieces or plain rectangular tiles for new puzzles. */
+@Composable
+fun PieceStylePicker(
+    selected: PieceStyle,
+    onSelected: (PieceStyle) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Piece Shape",
+            color = Color(0xFFFFCC80),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            PieceStyle.entries.forEach { style ->
+                val isSelected = style == selected
+                OutlinedButton(
+                    onClick = { onSelected(style) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isSelected) Color(0xFFFFCC80) else Color.Transparent
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFFFCC80))
+                ) {
+                    Text(
+                        text = style.displayName,
+                        color = if (isSelected) Color(0xFF2A0A20) else Color(0xFFFFCC80),
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }

@@ -1,6 +1,10 @@
 package com.example.puzzlemaster.ui.screens
 
-import android.graphics.Bitmap
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -15,6 +19,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,31 +65,42 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.puzzlemaster.data.PieceCutter
 import com.example.puzzlemaster.data.PuzzleArtGenerator
 import com.example.puzzlemaster.data.PuzzleData
 import com.example.puzzlemaster.data.PuzzleRepository
 import com.example.puzzlemaster.model.Difficulty
+import com.example.puzzlemaster.model.PieceGeometry
+import com.example.puzzlemaster.model.PieceStyle
 import com.example.puzzlemaster.model.PuzzlePiece
 import com.example.puzzlemaster.model.SavedGameState
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+
+private val WrongRed = Color(0xFFFF1744)
 
 @Composable
 fun GameScreen(
     puzzleData: PuzzleData,
     difficulty: Difficulty,
+    pieceStyle: PieceStyle,
     repository: PuzzleRepository,
     savedState: SavedGameState? = null,
     onBackToMenu: () -> Unit,
@@ -85,16 +109,20 @@ fun GameScreen(
     val cols = difficulty.cols
     val rows = difficulty.rows
     val totalPieces = difficulty.pieceCount
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val haptic = LocalHapticFeedback.current
 
     // Load full puzzle image
     val fullBitmap = remember(puzzleData.id) {
         PuzzleArtGenerator.getPuzzleImage(puzzleData.id, width = 800, height = 800)
     }
 
-    // Crop puzzle into pieces
-    val piecesMap = remember(fullBitmap, cols, rows) {
-        cropImageIntoPieces(fullBitmap, cols, rows)
+    // Cut puzzle into pieces (seeded so a resumed game gets the same jigsaw cut)
+    val cut = remember(fullBitmap, cols, rows, pieceStyle) {
+        PieceCutter.cut(fullBitmap, cols, rows, pieceStyle, seed = puzzleData.id * 1000 + cols * 10 + rows)
     }
+    val piecesMap = cut.pieces
+    val geometry = cut.geometry
 
     // Placed pieces: slotIndex -> pieceId
     val placedPieces = remember { mutableStateMapOf<Int, Int>() }
@@ -103,6 +131,16 @@ fun GameScreen(
     var selectedPieceId by remember { mutableStateOf<Int?>(null) }
     var showHintOverlay by remember { mutableStateOf(false) }
     var isPuzzleCompleted by remember { mutableStateOf(false) }
+
+    // Wrong-placement feedback: slot flashed red, retriggered by bumping the counter
+    var wrongSlot by remember { mutableStateOf<Int?>(null) }
+    var wrongFeedbackCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(wrongFeedbackCount) {
+        if (wrongFeedbackCount > 0) {
+            delay(900)
+            wrongSlot = null
+        }
+    }
 
     // Drag & drop state
     var draggingPieceId by remember { mutableStateOf<Int?>(null) }
@@ -118,9 +156,7 @@ fun GameScreen(
             placedPieces.putAll(savedState.placedPieces)
             remainingPieceIds = savedState.remainingPieceIds
         } else {
-            placedPieces.clear()
-            val allIds = (0 until totalPieces).shuffled()
-            remainingPieceIds = allIds
+            remainingPieceIds = (0 until totalPieces).shuffled()
         }
     }
 
@@ -132,7 +168,8 @@ fun GameScreen(
                     puzzleId = puzzleData.id,
                     difficulty = difficulty,
                     placedPieces = placedPieces.toMap(),
-                    remainingPieceIds = remainingPieceIds
+                    remainingPieceIds = remainingPieceIds,
+                    pieceStyle = pieceStyle
                 )
             )
         }
@@ -148,16 +185,85 @@ fun GameScreen(
         }
     }
 
-    // Placement handler
+    // Placement handler: places the piece if it belongs in the slot, otherwise flashes the slot red
     fun tryPlacePiece(pieceId: Int, targetSlotIndex: Int): Boolean {
-        if (pieceId == targetSlotIndex) {
+        if (pieceId == targetSlotIndex && placedPieces[targetSlotIndex] == null) {
             placedPieces[targetSlotIndex] = pieceId
             remainingPieceIds = remainingPieceIds.filter { it != pieceId }
             if (selectedPieceId == pieceId) selectedPieceId = null
+            wrongSlot = null
             checkCompletion()
             return true
         }
+        wrongSlot = targetSlotIndex
+        wrongFeedbackCount++
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         return false
+    }
+
+    // System back gesture / button behaves like the top-bar Back button: save and return to menu
+    BackHandler(enabled = !isPuzzleCompleted) {
+        saveProgress()
+        onBackToMenu()
+    }
+
+    val board: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier = modifier.padding(4.dp), contentAlignment = Alignment.Center) {
+            BoardArea(
+                cols = cols,
+                rows = rows,
+                fullBitmap = fullBitmap,
+                piecesMap = piecesMap,
+                geometry = geometry,
+                pieceStyle = pieceStyle,
+                placedPieces = placedPieces,
+                selectedPieceId = selectedPieceId,
+                wrongSlot = wrongSlot,
+                showHintOverlay = showHintOverlay && difficulty.hintsAllowed,
+                onSlotClicked = { slotIndex ->
+                    selectedPieceId?.let { selId -> tryPlacePiece(selId, slotIndex) }
+                },
+                onSlotPositioned = { slotIndex, rect -> slotBounds[slotIndex] = rect }
+            )
+            WrongPlacementMessage(
+                visible = wrongSlot != null,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+            )
+        }
+    }
+
+    val tray: @Composable (Modifier) -> Unit = { modifier ->
+        Box(
+            modifier = modifier
+                .background(Color(0xFF231034))
+                .border(BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f)))
+                .then(if (isLandscape) Modifier else Modifier.navigationBarsPadding().padding(bottom = 12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            PieceTray(
+                remainingPieceIds = remainingPieceIds,
+                piecesMap = piecesMap,
+                selectedPieceId = selectedPieceId,
+                vertical = isLandscape,
+                onPieceSelected = { id ->
+                    selectedPieceId = if (selectedPieceId == id) null else id
+                },
+                onDragStart = { pieceId, startRootOffset ->
+                    draggingPieceId = pieceId
+                    dragPosition = startRootOffset
+                },
+                onDrag = { dragAmount -> dragPosition += dragAmount },
+                onDragEnd = {
+                    draggingPieceId?.let { pId ->
+                        // Dropped back on the tray or off the board: piece just returns, no feedback
+                        slotBounds.entries
+                            .firstOrNull { it.value.contains(dragPosition) }
+                            ?.let { tryPlacePiece(pId, it.key) }
+                        draggingPieceId = null
+                    }
+                }
+            )
+        }
     }
 
     Box(
@@ -166,13 +272,13 @@ fun GameScreen(
             .background(Color(0xFF14071E))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top Bar
             GameTopBar(
                 title = puzzleData.title,
                 location = puzzleData.location,
                 progress = "${placedPieces.size} / $totalPieces",
                 hintsAllowed = difficulty.hintsAllowed,
                 showHintOverlay = showHintOverlay,
+                compact = isLandscape,
                 onToggleHint = { showHintOverlay = !showHintOverlay },
                 onBackClicked = {
                     saveProgress()
@@ -180,79 +286,28 @@ fun GameScreen(
                 }
             )
 
-            // Split Layout: Top 4/5 (80%) Puzzle Board, Bottom 1/5 (20%) Draggable Piece Tray
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
-                // Top Board Area (Fills all space between top bar & bottom tray, 100% horizontal width)
-                Box(
+            if (isLandscape) {
+                // Landscape: board fills the left, tray runs down the right-hand side
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.74f)
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .weight(1f)
+                        // Clear a side navigation bar / camera cutout and the bottom gesture bar
+                        .windowInsetsPadding(sideInsets())
+                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 ) {
-                    BoardArea(
-                        cols = cols,
-                        rows = rows,
-                        fullBitmap = fullBitmap,
-                        piecesMap = piecesMap,
-                        placedPieces = placedPieces,
-                        selectedPieceId = selectedPieceId,
-                        showHintOverlay = showHintOverlay && difficulty.hintsAllowed,
-                        onSlotClicked = { slotIndex ->
-                            selectedPieceId?.let { selId ->
-                                tryPlacePiece(selId, slotIndex)
-                            }
-                        },
-                        onSlotPositioned = { slotIndex, rect ->
-                            slotBounds[slotIndex] = rect
-                        }
-                    )
+                    board(Modifier.fillMaxHeight().weight(0.8f))
+                    tray(Modifier.fillMaxHeight().weight(0.2f))
                 }
-
-                // Bottom Draggable Tray Line (Larger scroll contact surface)
-                Box(
+            } else {
+                // Portrait: board fills the top (100% width), tray along the bottom
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(0.26f) // Taller tray for expanded scroll touch target
-                        .background(Color(0xFF231034))
-                        .border(
-                            BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f))
-                        )
-                        .navigationBarsPadding()
-                        .padding(bottom = 12.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .weight(1f)
                 ) {
-                    PieceTray(
-                        remainingPieceIds = remainingPieceIds,
-                        piecesMap = piecesMap,
-                        selectedPieceId = selectedPieceId,
-                        onPieceSelected = { id ->
-                            selectedPieceId = if (selectedPieceId == id) null else id
-                        },
-                        onDragStart = { pieceId, startRootOffset ->
-                            draggingPieceId = pieceId
-                            dragPosition = startRootOffset
-                        },
-                        onDrag = { dragAmount ->
-                            dragPosition += dragAmount
-                        },
-                        onDragEnd = {
-                            draggingPieceId?.let { pId ->
-                                for ((slotIdx, bounds) in slotBounds) {
-                                    if (bounds.contains(dragPosition)) {
-                                        if (tryPlacePiece(pId, slotIdx)) {
-                                            break
-                                        }
-                                    }
-                                }
-                                draggingPieceId = null
-                            }
-                        }
-                    )
+                    board(Modifier.fillMaxWidth().weight(0.74f))
+                    tray(Modifier.fillMaxWidth().weight(0.26f))
                 }
             }
         }
@@ -271,7 +326,7 @@ fun GameScreen(
                                 (dragPosition.y - 40.dp.toPx()).roundToInt()
                             )
                         }
-                        .shadow(12.dp, CircleShape)
+                        .then(if (pieceStyle == PieceStyle.RECTANGLE) Modifier.shadow(12.dp, CircleShape) else Modifier)
                         .alpha(0.9f)
                 )
             }
@@ -288,6 +343,26 @@ fun GameScreen(
     }
 }
 
+/** Navigation bar and display cutout insets on the left and right edges of the screen. */
+@Composable
+private fun sideInsets(): WindowInsets =
+    WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+
+@Composable
+private fun WrongPlacementMessage(visible: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+        Text(
+            text = "Not quite — that piece goes somewhere else",
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .background(WrongRed.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+    }
+}
+
 @Composable
 fun GameTopBar(
     title: String,
@@ -295,6 +370,7 @@ fun GameTopBar(
     progress: String,
     hintsAllowed: Boolean,
     showHintOverlay: Boolean,
+    compact: Boolean,
     onToggleHint: () -> Unit,
     onBackClicked: () -> Unit
 ) {
@@ -303,7 +379,8 @@ fun GameTopBar(
             .fillMaxWidth()
             .background(Color(0xFF28103A))
             .statusBarsPadding()
-            .padding(top = 16.dp, bottom = 8.dp)
+            .windowInsetsPadding(sideInsets())
+            .padding(top = if (compact) 2.dp else 16.dp, bottom = if (compact) 2.dp else 8.dp)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -376,18 +453,38 @@ fun GameTopBar(
     }
 }
 
+/**
+ * Lays the content out at the size of a padded jigsaw bitmap, centred on the cell, so knobs
+ * extend into neighbouring cells. Horizontal and vertical scale follow the (stretched) cell.
+ */
+private fun Modifier.expandToPiece(g: PieceGeometry): Modifier = layout { measurable, constraints ->
+    val w = constraints.maxWidth
+    val h = constraints.maxHeight
+    val ew = (w * g.bitmapWidth / g.pieceWidth.toFloat()).roundToInt()
+    val eh = (h * g.bitmapHeight / g.pieceHeight.toFloat()).roundToInt()
+    val placeable = measurable.measure(Constraints.fixed(ew, eh))
+    layout(w, h) {
+        placeable.place(-(ew - w) / 2, -(eh - h) / 2)
+    }
+}
+
 @Composable
 fun BoardArea(
     cols: Int,
     rows: Int,
     fullBitmap: ImageBitmap,
     piecesMap: Map<Int, PuzzlePiece>,
+    geometry: PieceGeometry,
+    pieceStyle: PieceStyle,
     placedPieces: Map<Int, Int>,
     selectedPieceId: Int?,
+    wrongSlot: Int?,
     showHintOverlay: Boolean,
     onSlotClicked: (Int) -> Unit,
     onSlotPositioned: (Int, Rect) -> Unit
 ) {
+    val jigsaw = pieceStyle == PieceStyle.JIGSAW
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -396,44 +493,63 @@ fun BoardArea(
     ) {
         // Background Hint Image (Translucent if enabled)
         if (showHintOverlay) {
-                Image(
-                    bitmap = fullBitmap,
-                    contentDescription = "Hint Preview",
+            Image(
+                bitmap = fullBitmap,
+                contentDescription = "Hint Preview",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(0.35f),
+                contentScale = ContentScale.FillBounds
+            )
+        }
+
+        // Grid of Slots
+        Column(modifier = Modifier.fillMaxSize()) {
+            for (r in 0 until rows) {
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(0.35f),
-                    contentScale = ContentScale.FillBounds
-                )
-            }
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    for (c in 0 until cols) {
+                        val slotIndex = r * cols + c
+                        val placedPieceId = placedPieces[slotIndex]
+                        // Only reveal the selected piece's correct slot when hints are on
+                        // (showHintOverlay is already false on Hard).
+                        val hintHere = showHintOverlay && selectedPieceId == slotIndex && placedPieceId == null
+                        val wrongHere = wrongSlot == slotIndex
 
-            // Grid of Slots
-            Column(modifier = Modifier.fillMaxSize()) {
-                for (r in 0 until rows) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) {
-                        for (c in 0 until cols) {
-                            val slotIndex = r * cols + c
-                            val placedPieceId = placedPieces[slotIndex]
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .border(
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(
+                                    if (jigsaw) Modifier else Modifier.border(
                                         BorderStroke(
-                                            0.5.dp,
-                                            if (selectedPieceId == slotIndex) Color(0xFFFFE082) else Color(0x44FFFFFF)
+                                            if (wrongHere) 2.dp else 0.5.dp,
+                                            when {
+                                                wrongHere -> WrongRed
+                                                hintHere -> Color(0xFFFFE082)
+                                                else -> Color(0x44FFFFFF)
+                                            }
                                         )
                                     )
-                                    .onGloballyPositioned { coordinates ->
-                                        onSlotPositioned(slotIndex, coordinates.boundsInRoot())
-                                    }
-                                    .clickable { onSlotClicked(slotIndex) },
-                                contentAlignment = Alignment.Center
-                            ) {
+                                )
+                                .onGloballyPositioned { coordinates ->
+                                    onSlotPositioned(slotIndex, coordinates.boundsInRoot())
+                                }
+                                .clickable { onSlotClicked(slotIndex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (jigsaw) {
+                                JigsawSlot(
+                                    piece = piecesMap[slotIndex],
+                                    placed = placedPieceId != null,
+                                    geometry = geometry,
+                                    hintHere = hintHere,
+                                    wrongHere = wrongHere
+                                )
+                            } else {
                                 if (placedPieceId != null) {
                                     piecesMap[placedPieceId]?.let { piece ->
                                         Image(
@@ -443,14 +559,13 @@ fun BoardArea(
                                             contentScale = ContentScale.FillBounds
                                         )
                                     }
-                                } else {
-                                    if (selectedPieceId == slotIndex && showHintOverlay) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(Color(0x55FF9800))
-                                        )
-                                    }
+                                }
+                                if (hintHere || wrongHere) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(if (wrongHere) WrongRed.copy(alpha = 0.4f) else Color(0x55FF9800))
+                                    )
                                 }
                             }
                         }
@@ -459,12 +574,59 @@ fun BoardArea(
             }
         }
     }
+}
+
+/** One board cell in jigsaw mode: the placed piece, or the empty slot's jigsaw outline. */
+@Composable
+private fun JigsawSlot(
+    piece: PuzzlePiece?,
+    placed: Boolean,
+    geometry: PieceGeometry,
+    hintHere: Boolean,
+    wrongHere: Boolean
+) {
+    if (piece == null) return
+    Box(modifier = Modifier.expandToPiece(geometry)) {
+        if (placed) {
+            Image(
+                bitmap = piece.imageBitmap,
+                contentDescription = "Placed piece ${piece.id}",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds
+            )
+        }
+        val outline = piece.outline
+        if (outline != null && (!placed || wrongHere)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val sx = size.width / geometry.bitmapWidth
+                val sy = size.height / geometry.bitmapHeight
+                val strokePx = (if (wrongHere) 2.dp else 0.75.dp).toPx() / ((sx + sy) / 2f)
+                withTransform({ scale(sx, sy, pivot = Offset.Zero) }) {
+                    when {
+                        wrongHere -> drawPath(outline, WrongRed.copy(alpha = 0.4f))
+                        hintHere -> drawPath(outline, Color(0x55FF9800))
+                    }
+                    drawPath(
+                        path = outline,
+                        color = when {
+                            wrongHere -> WrongRed
+                            hintHere -> Color(0xFFFFE082)
+                            else -> Color(0x44FFFFFF)
+                        },
+                        style = Stroke(width = strokePx)
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun PieceTray(
     remainingPieceIds: List<Int>,
     piecesMap: Map<Int, PuzzlePiece>,
     selectedPieceId: Int?,
+    vertical: Boolean,
     onPieceSelected: (Int) -> Unit,
     onDragStart: (Int, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -475,8 +637,37 @@ fun PieceTray(
             text = "All pieces placed! 🎉",
             color = Color(0xFFFFD54F),
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
+        return
+    }
+
+    val item: @Composable (Int) -> Unit = { pieceId ->
+        piecesMap[pieceId]?.let { piece ->
+            PieceTrayItem(
+                piece = piece,
+                isSelected = selectedPieceId == pieceId,
+                vertical = vertical,
+                onPieceSelected = onPieceSelected,
+                onDragStart = onDragStart,
+                onDrag = onDrag,
+                onDragEnd = onDragEnd
+            )
+        }
+    }
+
+    if (vertical) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items(remainingPieceIds, key = { it }) { item(it) }
+        }
     } else {
         LazyRow(
             modifier = Modifier
@@ -486,18 +677,7 @@ fun PieceTray(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items(remainingPieceIds, key = { it }) { pieceId ->
-                piecesMap[pieceId]?.let { piece ->
-                    PieceTrayItem(
-                        piece = piece,
-                        isSelected = selectedPieceId == pieceId,
-                        onPieceSelected = onPieceSelected,
-                        onDragStart = onDragStart,
-                        onDrag = onDrag,
-                        onDragEnd = onDragEnd
-                    )
-                }
-            }
+            items(remainingPieceIds, key = { it }) { item(it) }
         }
     }
 }
@@ -506,6 +686,7 @@ fun PieceTray(
 fun PieceTrayItem(
     piece: PuzzlePiece,
     isSelected: Boolean,
+    vertical: Boolean,
     onPieceSelected: (Int) -> Unit,
     onDragStart: (Int, Offset) -> Unit,
     onDrag: (Offset) -> Unit,
@@ -515,7 +696,8 @@ fun PieceTrayItem(
 
     Box(
         modifier = Modifier
-            .fillMaxHeight(0.72f) // Maintains constant piece size within taller container
+            // Constant piece size within the tray's cross-axis
+            .then(if (vertical) Modifier.fillMaxWidth(0.72f) else Modifier.fillMaxHeight(0.72f))
             .aspectRatio(1f)
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF381A4C))
@@ -530,7 +712,7 @@ fun PieceTrayItem(
                 itemBoundsInRoot = coords.boundsInRoot()
             }
             .clickable { onPieceSelected(piece.id) }
-            .pointerInput(piece.id) {
+            .pointerInput(piece.id, vertical) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var isDraggingPiece = false
@@ -549,8 +731,9 @@ fun PieceTrayItem(
                         val delta = dragChange.positionChange()
                         if (!isDraggingPiece) {
                             totalDrag += delta
-                            // If user drags upwards towards the puzzle board or drags more than threshold
-                            if (totalDrag.y < -10f || totalDrag.getDistance() > 30f) {
+                            // Board is above the tray in portrait, to the left of it in landscape
+                            val towardsBoard = if (vertical) totalDrag.x < -10f else totalDrag.y < -10f
+                            if (towardsBoard || totalDrag.getDistance() > 30f) {
                                 isDraggingPiece = true
                                 val rootTouch = itemBoundsInRoot.topLeft + dragChange.position
                                 onDragStart(piece.id, rootTouch)
@@ -620,38 +803,4 @@ fun WinDialog(
         containerColor = Color(0xFF2A123D),
         shape = RoundedCornerShape(16.dp)
     )
-}
-
-// Helper to cut bitmap into pieces
-private fun cropImageIntoPieces(
-    fullImage: ImageBitmap,
-    cols: Int,
-    rows: Int
-): Map<Int, PuzzlePiece> {
-    val androidBitmap = fullImage.asAndroidBitmap()
-    val width = androidBitmap.width
-    val height = androidBitmap.height
-    val pieceW = width / cols
-    val pieceH = height / rows
-
-    val map = mutableMapOf<Int, PuzzlePiece>()
-    for (r in 0 until rows) {
-        for (c in 0 until cols) {
-            val id = r * cols + c
-            val cropped = Bitmap.createBitmap(
-                androidBitmap,
-                c * pieceW,
-                r * pieceH,
-                pieceW,
-                pieceH
-            )
-            map[id] = PuzzlePiece(
-                id = id,
-                correctRow = r,
-                correctCol = c,
-                imageBitmap = cropped.asImageBitmap()
-            )
-        }
-    }
-    return map
 }

@@ -11,6 +11,7 @@ import com.example.puzzlemaster.data.PuzzleCatalog
 import com.example.puzzlemaster.data.PuzzleData
 import com.example.puzzlemaster.data.PuzzleRepository
 import com.example.puzzlemaster.model.Difficulty
+import com.example.puzzlemaster.model.PieceStyle
 import com.example.puzzlemaster.model.SavedGameState
 import com.example.puzzlemaster.ui.screens.DifficultyScreen
 import com.example.puzzlemaster.ui.screens.GameScreen
@@ -24,6 +25,7 @@ sealed class Screen {
     data class Game(
         val puzzleData: PuzzleData,
         val difficulty: Difficulty,
+        val pieceStyle: PieceStyle,
         val savedState: SavedGameState? = null
     ) : Screen()
 }
@@ -35,6 +37,7 @@ fun MainApp() {
 
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Splash) }
     var hasSavedGame by remember { mutableStateOf(repository.hasSavedGame()) }
+    var pieceStyle by remember { mutableStateOf(repository.getPieceStyle()) }
 
     fun refreshSavedGameState() {
         hasSavedGame = repository.hasSavedGame()
@@ -62,11 +65,12 @@ fun MainApp() {
                             currentScreen = Screen.Game(
                                 puzzleData = puzzle,
                                 difficulty = saved.difficulty,
+                                pieceStyle = saved.pieceStyle,
                                 savedState = saved
                             )
                         } else {
                             val nextPuzzle = repository.getNextPuzzle()
-                            currentScreen = Screen.Game(nextPuzzle, Difficulty.EASY)
+                            currentScreen = Screen.Game(nextPuzzle, Difficulty.EASY, pieceStyle)
                         }
                     },
                     onNewPuzzleClicked = {
@@ -77,6 +81,11 @@ fun MainApp() {
             }
             is Screen.DifficultySelect -> {
                 DifficultyScreen(
+                    pieceStyle = pieceStyle,
+                    onPieceStyleChanged = { style ->
+                        pieceStyle = style
+                        repository.setPieceStyle(style)
+                    },
                     onDifficultySelected = { difficulty ->
                         repository.clearSavedGame()
                         refreshSavedGameState()
@@ -84,6 +93,7 @@ fun MainApp() {
                         currentScreen = Screen.Game(
                             puzzleData = nextPuzzle,
                             difficulty = difficulty,
+                            pieceStyle = pieceStyle,
                             savedState = null
                         )
                     },
@@ -97,6 +107,7 @@ fun MainApp() {
                 GameScreen(
                     puzzleData = screen.puzzleData,
                     difficulty = screen.difficulty,
+                    pieceStyle = screen.pieceStyle,
                     repository = repository,
                     savedState = screen.savedState,
                     onBackToMenu = {
@@ -108,6 +119,7 @@ fun MainApp() {
                         currentScreen = Screen.Game(
                             puzzleData = nextPuzzle,
                             difficulty = screen.difficulty,
+                            pieceStyle = pieceStyle,
                             savedState = null
                         )
                     }
