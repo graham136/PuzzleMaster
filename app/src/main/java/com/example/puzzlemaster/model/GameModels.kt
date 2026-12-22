@@ -42,9 +42,16 @@ enum class PieceStyle(val displayName: String) {
     RECTANGLE("Rectangles")
 }
 
-enum class PuzzleCategory {
-    BUILDING,
-    NATURE
+/** Gallery sections, in display order. */
+enum class PuzzleCategory(val displayName: String) {
+    BUILDING("Landmarks"),
+    NATURE("Nature"),
+    ANIMAL("Animals"),
+    FLOWER("Flowers & Gardens"),
+    SEASON("Seasons & Holidays"),
+    HOME("Cozy Homes"),
+    FOOD("Food"),
+    ART("Art")
 }
 
 data class PuzzlePiece(

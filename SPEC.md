@@ -43,12 +43,12 @@ All four settings are remembered in `SharedPreferences` and apply to every new p
 - **Back to Menu** (also the system back gesture).
 
 ### 3a. Gallery
-- Grid of all 20 picture thumbnails, under **Landmarks** and **Nature** headings. The header shows the chosen difficulty and how many pictures have been solved (e.g. `3/20 solved`).
+- Grid of all 80 picture thumbnails in 8 category sections (Landmarks, Nature, Animals, Flowers & Gardens, Seasons & Holidays, Cozy Homes, Food, Art). A scrolling row of category chips under the header jumps to each section. The header shows the chosen difficulty and how many pictures have been solved (e.g. `3/80 solved`).
 - Each tile shows the picture, its title and either its best time at the chosen difficulty or its location. Pictures ever completed carry a green **✓**.
 - Tapping a tile starts that picture at the chosen difficulty. **Back** (or system back) returns to the New Puzzle screen.
 
 ### 3b. Statistics
-- Tiles: puzzles completed, pictures solved (`n / 20`), total time puzzling, no-mistake solves, current daily streak, best daily streak.
+- Tiles: puzzles completed, pictures solved (`n / 80`), total time puzzling, no-mistake solves, current daily streak, best daily streak.
 - **By difficulty** table: puzzles solved and best time for each level.
 
 ### 3c. Daily Puzzle
@@ -99,11 +99,11 @@ All four settings are remembered in `SharedPreferences` and apply to every new p
 
 ---
 
-## 🎨 Puzzle Art Catalog (20 Photorealistic Scenes)
+## 🎨 Puzzle Art Catalog (80 Scenes in 8 Categories)
 
-All puzzle art is photorealistic imagery generated with Google Gemini, one square image per scene matching the description below.
+All puzzle art is generated with Google Gemini, one square image per scene matching the description below: photorealistic photographs for the first seven categories, and original paintings and artworks for **Art**. The gallery shows each category as a section, in this order, with a row of category chips at the top that jump to each section.
 
-- Bundled as 800×800 JPEGs in `res/drawable-nodpi/` (`scene_01_eiffel_tower.jpg` … `scene_20_cherry_blossom_garden.jpg`, about 3.3 MB in total), loaded by `data/PuzzleImages.kt` and cached per puzzle.
+- Bundled as 800×800 JPEGs in `res/drawable-nodpi/` (`scene_01_eiffel_tower.jpg` … `scene_80_abstract_colours.jpg`; scene file number = puzzle id + 1), loaded by `data/PuzzleImages.kt`. The three most recent full-size pictures and all gallery thumbnails (200×200, 16-bit colour) are cached.
 - The 2048×2048 Gemini originals are kept in `gemini_originals/` (git-ignored) so the bundled copies can be re-exported at another size.
 
 ### 🏛️ Popular Buildings (10)
@@ -130,6 +130,78 @@ All puzzle art is photorealistic imagery generated with Google Gemini, one squar
 19. **Volcanic Lava Lake** (Hawaiʻi, USA) - Smoldering crater, basalt rock & glowing orange lava streams.
 20. **Cherry Blossom Garden** (Kyoto, Japan) - Pink Sakura blossoms, red bridge & koi pond pagoda.
 
+### 🐾 Animals (10)
+21. **Red Fox in Snow** (Yellowstone, USA) - A red fox sitting in fresh snow in a winter forest, soft morning light, snowflakes falling.
+22. **Elephants at Sunset** (Serengeti, Tanzania) - A family of African elephants walking across the savanna at golden sunset with acacia trees.
+23. **Cat on the Windowsill** (Cozy Cottage) - A fluffy ginger cat curled up on a sunny windowsill beside potted geraniums and lace curtains.
+24. **Golden Retriever Meadow** (English Countryside) - A happy golden retriever running through a meadow of wildflowers on a summer afternoon.
+25. **Bengal Tiger** (Ranthambore, India) - A Bengal tiger walking through tall grass beside a forest stream, dappled sunlight.
+26. **Rainforest Macaws** (Amazon, Brazil) - A pair of scarlet macaws perched on a branch in a lush green rainforest.
+27. **Sea Turtle Reef** (Great Barrier Reef, Australia) - A green sea turtle swimming over a colourful coral reef with tropical fish in clear blue water.
+28. **Emperor Penguins** (Antarctica) - Emperor penguins with fluffy chicks on the ice under a pastel polar sky with icebergs.
+29. **Highland Cow** (Scottish Highlands) - A shaggy Highland cow with long horns standing in purple heather, misty mountains behind.
+30. **Hummingbird** (Costa Rica) - A hummingbird hovering beside bright red tropical flowers, wings in motion, blurred green background.
+
+### 🌷 Flowers & Gardens (10)
+31. **Tulip Fields** (Lisse, Netherlands) - Endless rows of red, yellow and pink tulips leading to a traditional windmill under a blue sky.
+32. **Lavender Fields** (Provence, France) - Rows of purple lavender in bloom leading to a stone farmhouse at sunset.
+33. **Sunflower Field** (Tuscany, Italy) - A vast field of sunflowers facing the sun with rolling hills and cypress trees.
+34. **English Rose Garden** (Kent, UK) - A romantic English rose garden with pink and white climbing roses over a wooden arch and a gravel path.
+35. **Wisteria Tunnel** (Kitakyushu, Japan) - A long tunnel of hanging purple and white wisteria blossoms with a path underneath.
+36. **Cottage Garden** (Cotswolds, UK) - A stone cottage with a colourful cottage garden of foxgloves, delphiniums and hollyhocks.
+37. **Alpine Wildflowers** (Dolomites, Italy) - An alpine meadow full of colourful wildflowers with jagged mountain peaks behind.
+38. **Lotus Pond** (Hangzhou, China) - Pink lotus flowers and large green leaves on a calm pond with a stone bridge in the distance.
+39. **Poppy Field** (Tuscany, Italy) - A field of red poppies swaying in the breeze with a farmhouse on a hill at golden hour.
+40. **Flower Market Stall** (Amsterdam, Netherlands) - A flower market stall overflowing with buckets of tulips, peonies and roses in many colours.
+
+### ❄️ Seasons & Holidays (10)
+41. **Christmas Village** (Alsace, France) - A snowy Christmas market square at dusk with timber-framed houses, string lights and a tall decorated tree.
+42. **Winter Cabin** (Lapland, Finland) - A snow-covered log cabin with glowing windows in a pine forest at blue hour, smoke from the chimney.
+43. **Pumpkin Harvest** (Vermont, USA) - A farm stand piled with pumpkins, gourds and hay bales in front of a red barn, autumn trees.
+44. **Spring Blossom Lane** (Bonn, Germany) - A quiet street lined with pink cherry blossom trees forming a canopy over the road in spring.
+45. **Beach Huts in Summer** (Cornwall, UK) - A row of colourful wooden beach huts on a sandy beach with blue sea and summer sky.
+46. **Reindeer in the Snow** (Norway) - A reindeer in a snowy landscape with frosted birch trees and a pink winter sunrise.
+47. **Autumn Lake** (Ontario, Canada) - A calm lake reflecting maple trees in red and orange autumn colours with a red canoe on the shore.
+48. **Spring Meadow** (Bavaria, Germany) - A green spring meadow with daffodils, a small chapel and snowy alpine peaks behind.
+49. **Lantern Festival** (Hoi An, Vietnam) - A riverside old town at night decorated with hundreds of colourful silk lanterns reflecting on the water.
+50. **Christmas by the Fire** (Family Living Room) - A cozy living room with a decorated Christmas tree, wrapped presents and a crackling stone fireplace.
+
+### 🏡 Cozy Homes (10)
+51. **Thatched Cottage** (Devon, UK) - A white thatched-roof cottage with roses around the door and a picket fence.
+52. **Farmhouse Kitchen** (Country Farmhouse) - A sunny farmhouse kitchen with a wooden table, fresh bread, copper pans and herbs on the windowsill.
+53. **Reading Nook** (Cozy Library) - A cozy window seat reading nook with cushions, a knitted blanket, a cup of tea and tall bookshelves on a rainy day.
+54. **Summer Porch** (Georgia, USA) - A wraparound porch of a white house with rocking chairs, hanging ferns and a glass of lemonade.
+55. **Mediterranean Terrace** (Santorini, Greece) - A whitewashed terrace with blue doors, bougainvillea and a view over the sea at sunset.
+56. **Canal Houses** (Amsterdam, Netherlands) - Tall narrow canal houses with bicycles on a bridge and flower boxes, reflected in the canal.
+57. **Alpine Chalet** (Grindelwald, Switzerland) - A wooden chalet with red geraniums in window boxes on a green alpine slope with mountains behind.
+58. **Lakeside Cabin** (British Columbia, Canada) - A wooden cabin with a dock on a calm lake surrounded by pine forest, morning mist.
+59. **Colourful Houses** (Burano, Italy) - Brightly painted houses along a small canal with boats and laundry hanging between windows.
+60. **Garden Greenhouse** (Backyard Garden) - A Victorian glass greenhouse full of plants, terracotta pots and a potting bench in warm sunlight.
+
+### 🍰 Food (10)
+61. **Fruit Market** (Barcelona, Spain) - A market stall with neatly stacked colourful fruit: oranges, berries, mangoes, grapes and melons.
+62. **Macarons** (Paris Patisserie) - Rows of pastel macarons in many flavours on a patisserie counter.
+63. **Breakfast Table** (Sunny Kitchen) - A breakfast table with pancakes, berries, croissants, orange juice and coffee in morning sunlight.
+64. **Wood-Fired Pizza** (Naples, Italy) - A fresh margherita pizza coming out of a glowing wood-fired brick oven.
+65. **Sushi Platter** (Tokyo, Japan) - A beautifully arranged sushi and sashimi platter on a dark wooden board.
+66. **Spice Market** (Marrakech, Morocco) - Cones and baskets of colourful spices piled high in a souk market.
+67. **Cupcake Display** (Bakery Window) - A bakery display of colourful frosted cupcakes with sprinkles on cake stands.
+68. **Garden Harvest** (Kitchen Garden) - A wicker basket overflowing with fresh garden vegetables: tomatoes, carrots, peppers and lettuce on a rustic table.
+69. **Gelato Counter** (Florence, Italy) - A gelato shop counter with many colourful tubs of Italian ice cream decorated with fruit.
+70. **Afternoon Tea** (London, UK) - An afternoon tea set with a three-tier stand of sandwiches, scones and cakes, porcelain teapot and roses.
+
+### 🎨 Art (10)
+71. **Impressionist Garden** (Oil Painting) - An original impressionist-style oil painting of a garden pond with water lilies and a footbridge, visible brushstrokes.
+72. **Watercolour Harbour** (Watercolour) - An original watercolour painting of a small fishing harbour with colourful boats and houses.
+73. **Moonlit Village** (Oil Painting) - An original oil painting of a hillside village with glowing windows under a full moon and a deep blue night sky, thick expressive brushstrokes.
+74. **Stained Glass Window** (Stained Glass) - An original colourful stained glass window design with flowers and birds, light shining through.
+75. **Mountain Woodblock** (Woodblock Print) - An original Japanese woodblock print style scene of a red arched bridge over a mountain stream with pine trees and a snowy peak.
+76. **Peacock Mosaic** (Mosaic) - An original detailed tile mosaic of a peacock with its tail spread in blue, green and gold.
+77. **Art Nouveau Seasons** (Art Nouveau) - An original Art Nouveau style illustration of a woman with flowing hair surrounded by flowers and ornamental frames, no text.
+78. **Folk Art Village** (Folk Painting) - An original naive folk art painting of a colourful village with houses, trees, animals and people at a summer fair.
+79. **Still Life with Fruit** (Oil Painting) - An original classical oil painting still life of fruit, a jug and flowers on a table with dramatic lighting.
+80. **Abstract Colours** (Abstract) - An original vibrant abstract painting of overlapping geometric shapes and bold colours.
+
 ---
 
 ## 💾 State Persistence & Logic
@@ -137,7 +209,7 @@ All puzzle art is photorealistic imagery generated with Google Gemini, one squar
 - **Unsolved Pool Randomization**:
   - Saved in `SharedPreferences`.
   - Picks random unsolved puzzle from catalog.
-  - Prevents repeating solved puzzles until all 20 are complete, then resets pool.
+  - Prevents repeating solved puzzles until all 80 are complete, then resets pool.
 - **Mid-Game Saved State**:
   - Stores active puzzle ID, difficulty, piece shape, rotation mode and each tray piece's turn, placed piece slots, remaining piece tray list, elapsed time, mistakes, and the day number if it is a daily puzzle. (Games saved before piece shapes existed resume as Rectangles.)
   - Automatically saved after every piece placement, when exiting to main menu (Back button or system back) and when the app goes to the background.

@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,10 +57,17 @@ fun GalleryScreen(
     onBackClicked: () -> Unit
 ) {
     val completed = remember { repository.getCompletedPuzzleIds() }
-    val sections = listOf(
-        "Landmarks" to PuzzleCategory.BUILDING,
-        "Nature" to PuzzleCategory.NATURE
-    )
+    val sections = remember {
+        PuzzleCategory.entries.map { c -> c to PuzzleCatalog.ALL_PUZZLES.filter { it.category == c } }
+            .filter { it.second.isNotEmpty() }
+    }
+    // Grid index of each section heading, for the category chips to jump to
+    val headingIndex = remember {
+        var i = 0
+        sections.associate { (c, puzzles) -> (c to i).also { i += puzzles.size + 1 } }
+    }
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -85,24 +97,46 @@ fun GalleryScreen(
             Box(modifier = Modifier.padding(horizontal = 36.dp))
         }
 
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            rowItems(sections.map { it.first }) { category ->
+                Text(
+                    text = category.displayName,
+                    color = Color(0xFFFFCC80),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .border(BorderStroke(1.5.dp, Color(0xFFFFCC80)), RoundedCornerShape(50))
+                        .clickable {
+                            scope.launch { gridState.animateScrollToItem(headingIndex.getValue(category)) }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+        }
+
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Adaptive(minSize = 150.dp),
             contentPadding = PaddingValues(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            sections.forEach { (heading, category) ->
+            sections.forEach { (category, puzzles) ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
-                        heading,
+                        category.displayName,
                         color = Color(0xFFFFCC80),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                items(PuzzleCatalog.ALL_PUZZLES.filter { it.category == category }, key = { it.id }) { puzzle ->
+                items(puzzles, key = { it.id }) { puzzle ->
                     GalleryTile(
                         puzzle = puzzle,
                         solved = puzzle.id in completed,
