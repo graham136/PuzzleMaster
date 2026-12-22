@@ -39,30 +39,36 @@ import com.example.puzzlemaster.ui.components.ScaledTitle
 @Composable
 fun MainMenuScreen(
     hasSavedGame: Boolean,
+    dailyInProgress: Boolean, // the saved game is today's daily puzzle
+    dailyDone: Boolean,
+    dailyStreak: Int,
     onContinueClicked: () -> Unit,
+    onDailyClicked: () -> Unit,
     onNewPuzzleClicked: () -> Unit,
+    onStatsClicked: () -> Unit,
     onExitClicked: () -> Unit
 ) {
     val context = LocalContext.current
-    var confirmDiscard by remember { mutableStateOf(false) }
+    // Action waiting for the player to agree to lose the puzzle in progress
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    if (confirmDiscard) {
+    pendingAction?.let { action ->
         AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
+            onDismissRequest = { pendingAction = null },
             title = {
-                Text("Start a new puzzle?", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
+                Text("Start another puzzle?", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "You have a puzzle in progress. Starting a new one will lose that progress.",
+                    "You have a puzzle in progress. Starting another one will lose that progress.",
                     color = Color.White
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        confirmDiscard = false
-                        onNewPuzzleClicked()
+                        pendingAction = null
+                        action()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000))
                 ) {
@@ -70,7 +76,7 @@ fun MainMenuScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
+                TextButton(onClick = { pendingAction = null }) {
                     Text("Keep Current", color = Color(0xFFFFCC80))
                 }
             },
@@ -129,6 +135,22 @@ fun MainMenuScreen(
                     )
                 }
 
+                // Daily Puzzle: today's in-progress daily just continues; any other saved game asks first
+                MenuButton(
+                    text = "Daily Puzzle",
+                    subtitle = when {
+                        dailyInProgress -> "Continue today's puzzle"
+                        dailyDone -> "✓ Done today · 🔥 $dailyStreak"
+                        dailyStreak > 0 -> "🔥 $dailyStreak-day streak — keep it going"
+                        else -> "A new picture every day"
+                    },
+                    containerColor = Color(0xFF7B1FA2),
+                    contentColor = Color.White,
+                    onClick = {
+                        if (hasSavedGame && !dailyInProgress) pendingAction = onDailyClicked else onDailyClicked()
+                    }
+                )
+
                 // New Puzzle Button
                 MenuButton(
                     text = "New Puzzle",
@@ -136,8 +158,15 @@ fun MainMenuScreen(
                     contentColor = Color.White,
                     onClick = {
                         // Ask first if this would throw away a puzzle in progress
-                        if (hasSavedGame) confirmDiscard = true else onNewPuzzleClicked()
+                        if (hasSavedGame) pendingAction = onNewPuzzleClicked else onNewPuzzleClicked()
                     }
+                )
+
+                MenuButton(
+                    text = "Statistics",
+                    containerColor = Color(0xFF5E35B1),
+                    contentColor = Color.White,
+                    onClick = onStatsClicked
                 )
 
                 // Exit Button
@@ -161,13 +190,14 @@ fun MenuButton(
     containerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
 ) {
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(if (subtitle != null) 64.dp else 56.dp),
         shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -178,11 +208,16 @@ fun MenuButton(
             pressedElevation = 2.dp
         )
     ) {
-        Text(
-            text = text,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = text,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            if (subtitle != null) {
+                Text(text = subtitle, fontSize = 12.sp, color = contentColor.copy(alpha = 0.9f))
+            }
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.example.puzzlemaster.ui.screens
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -13,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -46,6 +50,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -78,30 +85,45 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.puzzlemaster.data.CompletionResult
 import com.example.puzzlemaster.data.PieceCutter
 import com.example.puzzlemaster.data.PuzzleImages
 import androidx.compose.ui.platform.LocalContext
 import com.example.puzzlemaster.data.PuzzleData
 import com.example.puzzlemaster.data.PuzzleRepository
+import com.example.puzzlemaster.model.BoardBackground
 import com.example.puzzlemaster.model.Difficulty
 import com.example.puzzlemaster.model.PieceGeometry
 import com.example.puzzlemaster.model.PieceStyle
 import com.example.puzzlemaster.model.PuzzlePiece
 import com.example.puzzlemaster.model.SavedGameState
+import com.example.puzzlemaster.ui.formatTime
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 import kotlin.math.roundToInt
 
 private val WrongRed = Color(0xFFFF1744)
+
+private const val MSG_WRONG = "Not quite — that piece goes somewhere else"
+private const val MSG_TURN = "Right spot — turn the piece to fit"
 
 @Composable
 fun GameScreen(
     puzzleData: PuzzleData,
     difficulty: Difficulty,
     pieceStyle: PieceStyle,
+    rotationMode: Boolean,
+    dailyDay: Int?,
+    background: BoardBackground,
     repository: PuzzleRepository,
     savedState: SavedGameState? = null,
     onBackToMenu: () -> Unit,
@@ -112,6 +134,7 @@ fun GameScreen(
     val totalPieces = difficulty.pieceCount
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val haptic = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     // Load full puzzle image
     val context = LocalContext.current
@@ -126,16 +149,45 @@ fun GameScreen(
     val piecesMap = cut.pieces
     val geometry = cut.geometry
 
+    // Resume from the saved game when it is this puzzle, otherwise start fresh
+    val initial = remember {
+        savedState?.takeIf { it.puzzleId == puzzleData.id && it.difficulty == difficulty }
+    }
     // Placed pieces: slotIndex -> pieceId
-    val placedPieces = remember { mutableStateMapOf<Int, Int>() }
+    val placedPieces = remember {
+        mutableStateMapOf<Int, Int>().apply { initial?.let { putAll(it.placedPieces) } }
+    }
     // Remaining pieces in tray: list of pieceIds
-    var remainingPieceIds by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var remainingPieceIds by remember {
+        mutableStateOf(initial?.remainingPieceIds ?: (0 until totalPieces).shuffled())
+    }
+    // Rotation mode: quarter turns clockwise per piece, counted up so the turn animation never
+    // spins backwards. A piece is the right way up when its count is a multiple of 4.
+    val rotations = remember {
+        mutableStateMapOf<Int, Int>().apply {
+            when {
+                initial != null -> putAll(initial.rotations)
+                rotationMode -> (0 until totalPieces).forEach { id ->
+                    val turns = Random.nextInt(4)
+                    if (turns != 0) put(id, turns)
+                }
+            }
+        }
+    }
+    fun isUpright(pieceId: Int) = (rotations[pieceId] ?: 0) % 4 == 0
+
+    var elapsedSeconds by remember { mutableIntStateOf(initial?.elapsedSeconds ?: 0) }
+    var mistakes by remember { mutableIntStateOf(initial?.mistakes ?: 0) }
     var selectedPieceId by remember { mutableStateOf<Int?>(null) }
     var showHintOverlay by remember { mutableStateOf(false) }
-    var isPuzzleCompleted by remember { mutableStateOf(false) }
+    var peeking by remember { mutableStateOf(false) }
+    var edgesOnly by remember { mutableStateOf(false) }
+    var completion by remember { mutableStateOf<CompletionResult?>(null) }
+    val isPuzzleCompleted = completion != null
 
     // Wrong-placement feedback: slot flashed red, retriggered by bumping the counter
     var wrongSlot by remember { mutableStateOf<Int?>(null) }
+    var wrongMessage by remember { mutableStateOf(MSG_WRONG) }
     var wrongFeedbackCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(wrongFeedbackCount) {
         if (wrongFeedbackCount > 0) {
@@ -151,14 +203,15 @@ fun GameScreen(
     // Grid bounds for drag drop collision checking
     val slotBounds = remember { mutableStateMapOf<Int, Rect>() }
 
-    // Initialize state from savedState or fresh game
-    LaunchedEffect(puzzleData.id, difficulty) {
-        placedPieces.clear()
-        if (savedState != null && savedState.puzzleId == puzzleData.id && savedState.difficulty == difficulty) {
-            placedPieces.putAll(savedState.placedPieces)
-            remainingPieceIds = savedState.remainingPieceIds
-        } else {
-            remainingPieceIds = (0 until totalPieces).shuffled()
+    // Timer: counts only while the game is on screen and the app is in the foreground
+    LaunchedEffect(isPuzzleCompleted) {
+        if (!isPuzzleCompleted) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(1000)
+                    elapsedSeconds++
+                }
+            }
         }
     }
 
@@ -171,25 +224,54 @@ fun GameScreen(
                     difficulty = difficulty,
                     placedPieces = placedPieces.toMap(),
                     remainingPieceIds = remainingPieceIds,
-                    pieceStyle = pieceStyle
+                    pieceStyle = pieceStyle,
+                    rotationMode = rotationMode,
+                    rotations = remainingPieceIds
+                        .associateWith { (rotations[it] ?: 0) % 4 }
+                        .filterValues { it != 0 },
+                    elapsedSeconds = elapsedSeconds,
+                    mistakes = mistakes,
+                    dailyDay = dailyDay
                 )
             )
         }
     }
 
+    // Also save when the app goes to the background, so the timer and turns survive the app
+    // being closed from the recents screen
+    val currentSave by rememberUpdatedState(::saveProgress)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) currentSave()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Check completion
     fun checkCompletion() {
         if (placedPieces.size == totalPieces) {
-            isPuzzleCompleted = true
-            repository.markPuzzleSolved(puzzleData.id)
+            completion = repository.recordCompletion(puzzleData.id, difficulty, elapsedSeconds, mistakes, dailyDay)
         } else {
             saveProgress()
         }
     }
 
-    // Placement handler: places the piece if it belongs in the slot, otherwise flashes the slot red
+    fun showWrong(slot: Int, message: String) {
+        wrongSlot = slot
+        wrongMessage = message
+        wrongFeedbackCount++
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    // Placement handler: places the piece if it belongs in the slot (and, in rotation mode, is
+    // the right way up), otherwise flashes the slot red
     fun tryPlacePiece(pieceId: Int, targetSlotIndex: Int): Boolean {
         if (pieceId == targetSlotIndex && placedPieces[targetSlotIndex] == null) {
+            if (!isUpright(pieceId)) {
+                showWrong(targetSlotIndex, MSG_TURN)
+                return false
+            }
             placedPieces[targetSlotIndex] = pieceId
             remainingPieceIds = remainingPieceIds.filter { it != pieceId }
             if (selectedPieceId == pieceId) selectedPieceId = null
@@ -197,10 +279,15 @@ fun GameScreen(
             checkCompletion()
             return true
         }
-        wrongSlot = targetSlotIndex
-        wrongFeedbackCount++
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        mistakes++
+        showWrong(targetSlotIndex, MSG_WRONG)
         return false
+    }
+
+    fun isEdgePiece(pieceId: Int): Boolean {
+        val r = pieceId / cols
+        val c = pieceId % cols
+        return r == 0 || c == 0 || r == rows - 1 || c == cols - 1
     }
 
     // System back gesture / button behaves like the top-bar Back button: save and return to menu
@@ -218,10 +305,12 @@ fun GameScreen(
                 piecesMap = piecesMap,
                 geometry = geometry,
                 pieceStyle = pieceStyle,
+                background = background,
                 placedPieces = placedPieces,
                 selectedPieceId = selectedPieceId,
                 wrongSlot = wrongSlot,
                 showHintOverlay = showHintOverlay && difficulty.hintsAllowed,
+                peeking = peeking,
                 onSlotClicked = { slotIndex ->
                     selectedPieceId?.let { selId -> tryPlacePiece(selId, slotIndex) }
                 },
@@ -229,42 +318,73 @@ fun GameScreen(
             )
             WrongPlacementMessage(
                 visible = wrongSlot != null,
+                message = wrongMessage,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
             )
         }
     }
 
+    val trayPieceIds = if (edgesOnly) remainingPieceIds.filter { isEdgePiece(it) } else remainingPieceIds
+
     val tray: @Composable (Modifier) -> Unit = { modifier ->
+        val pieces: @Composable (Modifier) -> Unit = { m ->
+            Box(m, contentAlignment = Alignment.Center) {
+                PieceTray(
+                    remainingPieceIds = trayPieceIds,
+                    emptyText = if (remainingPieceIds.isEmpty()) "All pieces placed! 🎉" else "All edge pieces placed!",
+                    piecesMap = piecesMap,
+                    rotations = rotations,
+                    selectedPieceId = selectedPieceId,
+                    vertical = isLandscape,
+                    onPieceSelected = { id ->
+                        if (rotationMode && selectedPieceId == id) {
+                            // Rotation mode: tapping the selected piece turns it a quarter clockwise
+                            rotations[id] = (rotations[id] ?: 0) + 1
+                        } else {
+                            selectedPieceId = if (selectedPieceId == id) null else id
+                        }
+                    },
+                    onDragStart = { pieceId, startRootOffset ->
+                        draggingPieceId = pieceId
+                        dragPosition = startRootOffset
+                    },
+                    onDrag = { dragAmount -> dragPosition += dragAmount },
+                    onDragEnd = {
+                        draggingPieceId?.let { pId ->
+                            // Dropped back on the tray or off the board: piece just returns, no feedback
+                            slotBounds.entries
+                                .firstOrNull { it.value.contains(dragPosition) }
+                                ?.let { tryPlacePiece(pId, it.key) }
+                            draggingPieceId = null
+                        }
+                    }
+                )
+            }
+        }
+        val edgesToggle: @Composable (Modifier) -> Unit = { m ->
+            EdgesToggle(
+                on = edgesOnly,
+                onToggle = { edgesOnly = !edgesOnly },
+                modifier = m
+            )
+        }
         Box(
             modifier = modifier
                 .background(Color(0xFF231034))
                 .border(BorderStroke(1.dp, Color(0xFFFF9800).copy(alpha = 0.5f)))
-                .then(if (isLandscape) Modifier else Modifier.navigationBarsPadding().padding(bottom = 12.dp)),
-            contentAlignment = Alignment.Center
+                .then(if (isLandscape) Modifier else Modifier.navigationBarsPadding().padding(bottom = 12.dp))
         ) {
-            PieceTray(
-                remainingPieceIds = remainingPieceIds,
-                piecesMap = piecesMap,
-                selectedPieceId = selectedPieceId,
-                vertical = isLandscape,
-                onPieceSelected = { id ->
-                    selectedPieceId = if (selectedPieceId == id) null else id
-                },
-                onDragStart = { pieceId, startRootOffset ->
-                    draggingPieceId = pieceId
-                    dragPosition = startRootOffset
-                },
-                onDrag = { dragAmount -> dragPosition += dragAmount },
-                onDragEnd = {
-                    draggingPieceId?.let { pId ->
-                        // Dropped back on the tray or off the board: piece just returns, no feedback
-                        slotBounds.entries
-                            .firstOrNull { it.value.contains(dragPosition) }
-                            ?.let { tryPlacePiece(pId, it.key) }
-                        draggingPieceId = null
-                    }
+            if (isLandscape) {
+                Column(Modifier.fillMaxSize()) {
+                    edgesToggle(Modifier.fillMaxWidth().height(44.dp))
+                    pieces(Modifier.fillMaxWidth().weight(1f))
                 }
-            )
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    edgesToggle(Modifier.fillMaxHeight().width(60.dp))
+                    pieces(Modifier.fillMaxHeight().weight(1f))
+                }
+            }
         }
     }
 
@@ -275,13 +395,15 @@ fun GameScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             GameTopBar(
-                title = puzzleData.title,
+                title = if (dailyDay != null) "Daily · ${puzzleData.title}" else puzzleData.title,
                 location = puzzleData.location,
                 progress = "${placedPieces.size} / $totalPieces",
+                time = formatTime(elapsedSeconds),
                 hintsAllowed = difficulty.hintsAllowed,
                 showHintOverlay = showHintOverlay,
                 compact = isLandscape,
                 onToggleHint = { showHintOverlay = !showHintOverlay },
+                onPeekChanged = { peeking = it },
                 onBackClicked = {
                     saveProgress()
                     onBackToMenu()
@@ -328,6 +450,7 @@ fun GameScreen(
                                 (dragPosition.y - 40.dp.toPx()).roundToInt()
                             )
                         }
+                        .rotate((rotations[pId] ?: 0) * 90f)
                         .then(if (pieceStyle == PieceStyle.RECTANGLE) Modifier.shadow(12.dp, CircleShape) else Modifier)
                         .alpha(0.9f)
                 )
@@ -335,12 +458,43 @@ fun GameScreen(
         }
 
         // Win Dialog
-        if (isPuzzleCompleted) {
+        completion?.let { result ->
             WinDialog(
                 puzzleTitle = puzzleData.title,
+                result = result,
                 onPlayNext = onPlayNextPuzzle,
                 onBackToMenu = onBackToMenu
             )
+        }
+    }
+}
+
+/** Tray button that limits the tray to border pieces, the way most people start a jigsaw. */
+@Composable
+private fun EdgesToggle(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val color = if (on) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.7f)
+    Box(
+        modifier = modifier
+            .background(if (on) Color(0x33FFD54F) else Color.Transparent)
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(modifier = Modifier.size(22.dp)) {
+                val stroke = 2.dp.toPx()
+                drawRect(color, style = Stroke(width = stroke))
+                val cell = size.width / 3
+                // Border cells filled, centre left empty
+                for (r in 0..2) for (c in 0..2) {
+                    if (r == 1 && c == 1) continue
+                    drawRect(
+                        color.copy(alpha = 0.6f),
+                        topLeft = Offset(c * cell + 1, r * cell + 1),
+                        size = androidx.compose.ui.geometry.Size(cell - 2, cell - 2)
+                    )
+                }
+            }
+            Text("Edges", color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -351,10 +505,10 @@ private fun sideInsets(): WindowInsets =
     WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
 
 @Composable
-private fun WrongPlacementMessage(visible: Boolean, modifier: Modifier = Modifier) {
+private fun WrongPlacementMessage(visible: Boolean, message: String, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Text(
-            text = "Not quite — that piece goes somewhere else",
+            text = message,
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -370,10 +524,12 @@ fun GameTopBar(
     title: String,
     location: String,
     progress: String,
+    time: String,
     hintsAllowed: Boolean,
     showHintOverlay: Boolean,
     compact: Boolean,
     onToggleHint: () -> Unit,
+    onPeekChanged: (Boolean) -> Unit,
     onBackClicked: () -> Unit
 ) {
     Row(
@@ -407,15 +563,22 @@ fun GameTopBar(
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
                 text = title,
                 color = Color(0xFFFFD54F),
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "$location • $progress",
+                text = "$location • $progress • ⏱ $time",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 color = Color.White.copy(alpha = 0.8f),
                 fontSize = 11.sp
             )
@@ -450,7 +613,44 @@ fun GameTopBar(
                 }
             }
         } else {
-            Spacer(modifier = Modifier.size(44.dp).padding(end = 20.dp))
+            // Hard and Expert: no hints, but holding this button shows the picture
+            Box(modifier = Modifier.padding(end = 20.dp)) {
+                PeekButton(onPeekChanged)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeekButton(onPeekChanged: (Boolean) -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .background(if (pressed) Color(0xFFFF9800) else Color(0x33FFFFFF), CircleShape)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    pressed = true
+                    onPeekChanged(true)
+                    tryAwaitRelease()
+                    pressed = false
+                    onPeekChanged(false)
+                })
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val color = if (pressed) Color.Black else Color.Yellow
+            val w = size.width
+            val h = size.height
+            val eye = Path().apply {
+                moveTo(0f, h * 0.5f)
+                quadraticTo(w * 0.5f, -h * 0.05f, w, h * 0.5f)
+                quadraticTo(w * 0.5f, h * 1.05f, 0f, h * 0.5f)
+                close()
+            }
+            drawPath(eye, color, style = Stroke(width = 2.dp.toPx()))
+            drawCircle(color, radius = w * 0.16f, center = Offset(w * 0.5f, h * 0.5f))
         }
     }
 }
@@ -478,19 +678,22 @@ fun BoardArea(
     piecesMap: Map<Int, PuzzlePiece>,
     geometry: PieceGeometry,
     pieceStyle: PieceStyle,
+    background: BoardBackground,
     placedPieces: Map<Int, Int>,
     selectedPieceId: Int?,
     wrongSlot: Int?,
     showHintOverlay: Boolean,
+    peeking: Boolean,
     onSlotClicked: (Int) -> Unit,
     onSlotPositioned: (Int, Rect) -> Unit
 ) {
     val jigsaw = pieceStyle == PieceStyle.JIGSAW
+    val lineColor = Color(background.lineColor)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF1B0B28))
+            .background(Color(background.color))
             .border(BorderStroke(2.dp, Color(0xFFFF9800)))
     ) {
         // Background Hint Image (Translucent if enabled)
@@ -532,7 +735,7 @@ fun BoardArea(
                                             when {
                                                 wrongHere -> WrongRed
                                                 hintHere -> Color(0xFFFFE082)
-                                                else -> Color(0x44FFFFFF)
+                                                else -> lineColor
                                             }
                                         )
                                     )
@@ -549,7 +752,8 @@ fun BoardArea(
                                     placed = placedPieceId != null,
                                     geometry = geometry,
                                     hintHere = hintHere,
-                                    wrongHere = wrongHere
+                                    wrongHere = wrongHere,
+                                    lineColor = lineColor
                                 )
                             } else {
                                 if (placedPieceId != null) {
@@ -575,6 +779,16 @@ fun BoardArea(
                 }
             }
         }
+
+        // Peek (Hard / Expert): the whole picture while the button is held
+        if (peeking) {
+            Image(
+                bitmap = fullBitmap,
+                contentDescription = "Peek at the picture",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds
+            )
+        }
     }
 }
 
@@ -585,7 +799,8 @@ private fun JigsawSlot(
     placed: Boolean,
     geometry: PieceGeometry,
     hintHere: Boolean,
-    wrongHere: Boolean
+    wrongHere: Boolean,
+    lineColor: Color
 ) {
     if (piece == null) return
     Box(modifier = Modifier.expandToPiece(geometry)) {
@@ -613,7 +828,7 @@ private fun JigsawSlot(
                         color = when {
                             wrongHere -> WrongRed
                             hintHere -> Color(0xFFFFE082)
-                            else -> Color(0x44FFFFFF)
+                            else -> lineColor
                         },
                         style = Stroke(width = strokePx)
                     )
@@ -626,7 +841,9 @@ private fun JigsawSlot(
 @Composable
 fun PieceTray(
     remainingPieceIds: List<Int>,
+    emptyText: String,
     piecesMap: Map<Int, PuzzlePiece>,
+    rotations: Map<Int, Int>,
     selectedPieceId: Int?,
     vertical: Boolean,
     onPieceSelected: (Int) -> Unit,
@@ -636,7 +853,7 @@ fun PieceTray(
 ) {
     if (remainingPieceIds.isEmpty()) {
         Text(
-            text = "All pieces placed! 🎉",
+            text = emptyText,
             color = Color(0xFFFFD54F),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
@@ -649,6 +866,7 @@ fun PieceTray(
         piecesMap[pieceId]?.let { piece ->
             PieceTrayItem(
                 piece = piece,
+                turns = rotations[pieceId] ?: 0,
                 isSelected = selectedPieceId == pieceId,
                 vertical = vertical,
                 onPieceSelected = onPieceSelected,
@@ -687,6 +905,7 @@ fun PieceTray(
 @Composable
 fun PieceTrayItem(
     piece: PuzzlePiece,
+    turns: Int,
     isSelected: Boolean,
     vertical: Boolean,
     onPieceSelected: (Int) -> Unit,
@@ -695,6 +914,7 @@ fun PieceTrayItem(
     onDragEnd: () -> Unit
 ) {
     var itemBoundsInRoot by remember { mutableStateOf(Rect.Zero) }
+    val angle by animateFloatAsState(targetValue = turns * 90f, label = "pieceTurn")
 
     Box(
         modifier = Modifier
@@ -753,7 +973,9 @@ fun PieceTrayItem(
         Image(
             bitmap = piece.imageBitmap,
             contentDescription = "Piece ${piece.id}",
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .rotate(angle),
             contentScale = ContentScale.Fit
         )
     }
@@ -762,6 +984,7 @@ fun PieceTrayItem(
 @Composable
 fun WinDialog(
     puzzleTitle: String,
+    result: CompletionResult,
     onPlayNext: () -> Unit,
     onBackToMenu: () -> Unit
 ) {
@@ -778,13 +1001,43 @@ fun WinDialog(
             )
         },
         text = {
-            Text(
-                text = "Congratulations! You completed '$puzzleTitle'!",
-                fontSize = 16.sp,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "You completed '$puzzleTitle'!",
+                    fontSize = 16.sp,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "⏱ ${formatTime(result.seconds)}   ✗ ${result.mistakes} " +
+                        if (result.mistakes == 1) "mistake" else "mistakes",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                val best = result.previousBest
+                Text(
+                    text = when {
+                        best == null -> "First solve at this level!"
+                        result.isNewBest -> "🏆 New best time! (was ${formatTime(best)})"
+                        else -> "Best time: ${formatTime(best)}"
+                    },
+                    fontSize = 14.sp,
+                    color = Color(0xFFFFCC80)
+                )
+                result.dailyStreak?.let { streak ->
+                    Text(
+                        text = "🔥 Daily streak: $streak " + if (streak == 1) "day" else "days",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFFAB40)
+                    )
+                }
+            }
         },
         confirmButton = {
             Button(

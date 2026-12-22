@@ -3,38 +3,38 @@ package com.example.puzzlemaster.model
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 
+/**
+ * Square grids only, so every piece has the same shape as the (square) picture's cells.
+ * Enum names are stored in saved games: EASY and HARD keep their old grids so those saves still
+ * load (an old 8x4 NORMAL save no longer matches 6x6 and is discarded on load).
+ */
 enum class Difficulty(
     val displayName: String,
-    val pieceCount: Int,
     val cols: Int,
     val rows: Int,
     val hintsAllowed: Boolean,
-    val description: String
+    val color: Long
 ) {
-    EASY(
-        displayName = "Easy",
-        pieceCount = 16,
-        cols = 4,
-        rows = 4,
-        hintsAllowed = true,
-        description = "16 pieces with hints"
-    ),
-    NORMAL(
-        displayName = "Normal",
-        pieceCount = 32,
-        cols = 8,
-        rows = 4,
-        hintsAllowed = true,
-        description = "32 pieces with hints"
-    ),
-    HARD(
-        displayName = "Hard",
-        pieceCount = 64,
-        cols = 8,
-        rows = 8,
-        hintsAllowed = false,
-        description = "64 pieces no hints"
-    )
+    STARTER("Starter", 3, 3, hintsAllowed = true, color = 0xFF26A69A),
+    EASY("Easy", 4, 4, hintsAllowed = true, color = 0xFF4CAF50),
+    NORMAL("Normal", 6, 6, hintsAllowed = true, color = 0xFFFF9800),
+    HARD("Hard", 8, 8, hintsAllowed = false, color = 0xFFE53935),
+    EXPERT("Expert", 10, 10, hintsAllowed = false, color = 0xFF8E24AA);
+
+    val pieceCount: Int get() = cols * rows
+
+    val description: String
+        get() = "$pieceCount pieces · " + if (hintsAllowed) "hints" else "peek only"
+}
+
+/** Colour of the empty puzzle board, chosen by the player. */
+enum class BoardBackground(val displayName: String, val color: Long, val lineColor: Long) {
+    MIDNIGHT("Midnight", 0xFF1B0B28, 0x44FFFFFF),
+    NAVY("Navy", 0xFF0D1B2A, 0x44FFFFFF),
+    FELT("Felt", 0xFF1E3B2A, 0x55FFFFFF),
+    WOOD("Wood", 0xFF4A3222, 0x55FFFFFF),
+    SLATE("Slate", 0xFF3A3F47, 0x55FFFFFF),
+    LINEN("Linen", 0xFFE8E2D6, 0x66000000)
 }
 
 enum class PieceStyle(val displayName: String) {
@@ -75,5 +75,10 @@ data class SavedGameState(
     val placedPieces: Map<Int, Int>, // slotIndex -> pieceId
     val remainingPieceIds: List<Int>,
     val pieceStyle: PieceStyle = PieceStyle.JIGSAW,
-    val hintsUsed: Int = 0
+    val hintsUsed: Int = 0,
+    val rotationMode: Boolean = false,
+    val rotations: Map<Int, Int> = emptyMap(), // pieceId -> quarter turns clockwise (1..3)
+    val elapsedSeconds: Int = 0,
+    val mistakes: Int = 0,
+    val dailyDay: Int? = null // day number when this is a daily puzzle
 )

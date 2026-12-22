@@ -17,18 +17,44 @@
 - **Title**: Scaled **"Puzzle Master"** title banner.
 - **Centered Navigation Options**:
   - **Continue Puzzle**: Displayed **only** when an uncompleted saved puzzle game exists in local storage. Resumes saved puzzle state immediately.
-  - **New Puzzle**: Opens the Difficulty Selection Screen. If a puzzle is in progress, first asks **"Start a new puzzle?"** with **Start New** (continue to Difficulty Selection; the saved game is discarded once a difficulty is chosen) or **Keep Current** (stay on the menu, saved game untouched).
+  - **Daily Puzzle**: Today's puzzle (see *Daily Puzzle* below). The subtitle shows "Continue today's puzzle", "✓ Done today · 🔥 N", "🔥 N-day streak — keep it going" or "A new picture every day".
+  - **New Puzzle**: Opens the New Puzzle screen.
+  - **Statistics**: Opens the Statistics screen.
   - **Exit**: Closes the application activity.
+- **Losing a saved game**: if a puzzle is in progress, **New Puzzle** and **Daily Puzzle** first ask **"Start another puzzle?"** with **Start New** (go ahead; the saved game is discarded once the new game starts) or **Keep Current** (stay on the menu, saved game untouched). Daily Puzzle does not ask when the saved game *is* today's daily; it just continues it.
 
-### 3. Difficulty Selection Screen
-- **Piece Shape** picker above the difficulty options: **Jigsaw** (default) or **Rectangles**.
-  - The choice is remembered in `SharedPreferences` and applies to every new puzzle (including **Next Puzzle**).
-  - A continued game always uses the shape it was started with.
-- **Centered Difficulty Options**:
-  - **Easy**: 16 pieces (4×4 grid) with hint overlay support.
-  - **Normal**: 32 pieces (8×4 grid) with hint overlay support.
-  - **Hard**: 64 pieces (8×8 grid) no hints allowed.
-  - **Back to Menu**: Returns to Main Menu.
+### 3. New Puzzle Screen
+All four settings are remembered in `SharedPreferences` and apply to every new puzzle (including **Next Puzzle** and the daily puzzle). A continued game keeps the shape and rotation mode it was started with.
+- **Difficulty**: five square grids, so every piece matches the square picture's cells:
+
+  | Level | Grid | Pieces | Help |
+  |---|---|---|---|
+  | Starter | 3×3 | 9 | hints |
+  | Easy | 4×4 | 16 | hints |
+  | Normal | 6×6 | 36 | hints |
+  | Hard | 8×8 | 64 | peek only |
+  | Expert | 10×10 | 100 | peek only |
+
+- **Piece Shape**: **Jigsaw** (default) or **Rectangles**.
+- **Rotation**: **Off** (default) or **On**. When on, pieces start turned by a random 0°/90°/180°/270°; tap an already-selected tray piece to turn it a quarter clockwise.
+- **Board Background**: six swatches: Midnight (default), Navy, Felt, Wood, Slate, Linen. Applies to every game, including continued ones. Each has its own empty-slot outline colour (dark outlines on Linen).
+- **Choose Picture**: opens the Gallery.
+- **Surprise Me**: starts a random unsolved picture (see *Unsolved Pool* below).
+- **Back to Menu** (also the system back gesture).
+
+### 3a. Gallery
+- Grid of all 20 picture thumbnails, under **Landmarks** and **Nature** headings. The header shows the chosen difficulty and how many pictures have been solved (e.g. `3/20 solved`).
+- Each tile shows the picture, its title and either its best time at the chosen difficulty or its location. Pictures ever completed carry a green **✓**.
+- Tapping a tile starts that picture at the chosen difficulty. **Back** (or system back) returns to the New Puzzle screen.
+
+### 3b. Statistics
+- Tiles: puzzles completed, pictures solved (`n / 20`), total time puzzling, no-mistake solves, current daily streak, best daily streak.
+- **By difficulty** table: puzzles solved and best time for each level.
+
+### 3c. Daily Puzzle
+- One picture per day, picked from the date alone (days since 1970 in the device's time zone, seeded random), so it works offline. It is never the same picture two days running.
+- Always played at **Normal** (36 pieces) with the player's current shape and rotation settings. The top bar title reads `Daily · <title>`.
+- Completing it on the same day extends the streak (a streak survives if the last daily was completed yesterday, otherwise it restarts at 1). Replaying it after it is done doesn't change the streak.
 
 ### 4. Game Screen Layout & Controls
 - **Orientation**: The app follows the device orientation. Rotating keeps the current screen and game exactly as they are (the activity handles orientation changes itself instead of restarting).
@@ -39,28 +65,37 @@
   - **Rectangles**: plain rectangular tiles; empty slots show a rectangular grid.
 - **Top Bar**:
   - Top-left Back button. The system back gesture/button does the same: saves progress and returns to the Main Menu.
-  - Puzzle Title & Location info with live progress indicator (e.g. `12 / 16`).
-  - Toggleable Hint Button (available on Easy & Normal; hidden on Hard).
+  - Puzzle Title & Location info with live progress indicator and timer (e.g. `Paris, France • 12 / 16 • ⏱ 3:41`).
+  - **Timer**: counts only while the game screen is open and the app is in the foreground. It is saved with the game, so it carries on when a game is continued.
+  - Toggleable **Hint** Button on Starter, Easy and Normal.
+  - **Peek** button (eye) in the same place on Hard and Expert: while held, the full picture covers the board; releasing hides it.
   - Padded with `statusBarsPadding()` to sit comfortably below the device status bar and notch.
 - **Puzzle Board (Top Area)**:
   - Fills the full screen: 100% of the horizontal width and all of the height between the top bar and the piece tray (~74% screen weight in portrait; in landscape all the space left of the tray). The board does **not** keep the image's square aspect ratio; slots and the image stretch to fill the available space.
   - Displays empty slot outlines and correctly placed pieces.
+  - Background colour from the **Board Background** setting.
   - Displays 35% translucent hint overlay when Hint toggle is active.
-  - When Hint toggle is active and a tray piece is selected, its correct slot is highlighted (gold outline and orange fill). With hints off, or on Hard, no slot is ever highlighted.
+  - When Hint toggle is active and a tray piece is selected, its correct slot is highlighted (gold outline and orange fill). With hints off, or on Hard and Expert, no slot is ever highlighted.
 - **Puzzle Piece Tray (Bottom Area)**:
   - Taller scroll container (~26% screen weight with `navigationBarsPadding()`) providing a large touch contact surface for horizontal scrolling.
   - Smooth scrolling through remaining unplaced puzzle pieces (horizontal in portrait, vertical in landscape).
+  - **Edges** toggle at the start of the tray (left in portrait, top in landscape): when on, the tray shows only border pieces. Once those are all placed it shows "All edge pieces placed!".
+  - In rotation mode, tray pieces (and the dragged preview) are drawn at their current turn; turning animates.
   - **Dual Controls**:
     - **Drag & Drop**: Touch and drag a piece towards the board (upwards in portrait, leftwards in landscape). Floating preview piece appears at exact root touch coordinates and snaps into place when released over the correct grid slot.
     - **Tap to Place**: Tap a piece in the tray to select it (gold outline), then tap a grid slot on the board to place it.
   - **Wrong Placement Feedback**: Dropping or tapping a piece onto the wrong slot (or an already-filled one) leaves the piece in the tray and:
     - flashes that slot red (outline and fill, in the slot's jigsaw or rectangular shape) for about 1 second,
     - shows a "Not quite — that piece goes somewhere else" banner at the top of the board,
-    - gives a haptic vibration.
+    - gives a haptic vibration,
+    - counts one **mistake**.
+    - In rotation mode, the right piece in the right slot but not yet the right way up is also refused, with the banner "Right spot — turn the piece to fit" (not counted as a mistake).
     - A piece dropped outside the board simply returns to the tray with no feedback.
 - **Victory Dialog**:
   - Celebratory completion message upon placing the final piece.
-  - Options for **Next Puzzle** or **Main Menu**.
+  - Shows the time and mistake count, then "First solve at this level!", "🏆 New best time! (was m:ss)" or "Best time: m:ss" for this picture and difficulty.
+  - After today's daily puzzle it also shows "🔥 Daily streak: N days".
+  - Options for **Next Puzzle** (a random unsolved picture at the same difficulty) or **Main Menu**.
 
 ---
 
@@ -104,9 +139,11 @@ All puzzle art is photorealistic imagery generated with Google Gemini, one squar
   - Picks random unsolved puzzle from catalog.
   - Prevents repeating solved puzzles until all 20 are complete, then resets pool.
 - **Mid-Game Saved State**:
-  - Stores active puzzle ID, difficulty, piece shape, placed piece slots, and remaining piece tray list. (Games saved before piece shapes existed resume as Rectangles.)
-  - Automatically saved after every piece placement or when exiting to main menu (Back button or system back).
+  - Stores active puzzle ID, difficulty, piece shape, rotation mode and each tray piece's turn, placed piece slots, remaining piece tray list, elapsed time, mistakes, and the day number if it is a daily puzzle. (Games saved before piece shapes existed resume as Rectangles.)
+  - Automatically saved after every piece placement, when exiting to main menu (Back button or system back) and when the app goes to the background.
+  - A save that no longer fits its difficulty's grid (an old 8×4 Normal game) is discarded on load.
   - Cleared automatically upon puzzle completion.
+- **Statistics**: per picture and difficulty best time; per difficulty completion count and best time; total time; no-mistake solves; every picture ever completed (including those in the unsolved-pool record from before statistics existed); daily last-completed day, streak and best streak.
 
 ---
 

@@ -45,4 +45,18 @@ object PuzzleImages {
             BitmapFactory.decodeResource(context.resources, res, options).asImageBitmap()
         }
     }
+
+    private val thumbnailCache = mutableMapOf<Int, ImageBitmap>()
+
+    /** A 200 x 200 copy for the gallery, decoded at 1/4 size so 20 of them stay small in memory. */
+    fun getThumbnail(context: Context, puzzleId: Int): ImageBitmap {
+        return thumbnailCache.getOrPut(puzzleId) {
+            val res = sceneResources[puzzleId.mod(sceneResources.size)]
+            val options = BitmapFactory.Options().apply {
+                inScaled = false
+                inSampleSize = 4
+            }
+            BitmapFactory.decodeResource(context.resources, res, options).asImageBitmap()
+        }
+    }
 }
